@@ -22,13 +22,13 @@ import com.viaversion.viabackwards.api.rewriters.BackwardsStructuredItemRewriter
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
 import com.viaversion.viaversion.api.minecraft.item.Item;
-import com.viaversion.viaversion.protocols.v1_21_11to26_1.packet.ClientboundPacket26_1;
-import com.viaversion.viaversion.protocols.v1_21_7to1_21_9.packet.ServerboundPacket1_21_9;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 
 // To replace if needed:
-//   ChunkType1_21_5
+//   ChunkType26_4
 //   RecipeDisplayRewriter
-final class BlockItemPacketRewriter99_1 extends BackwardsStructuredItemRewriter<ClientboundPacket26_1, ServerboundPacket1_21_9, Protocol99_1To98_1> {
+final class BlockItemPacketRewriter99_1 extends BackwardsStructuredItemRewriter<ClientboundPacket26_3, ServerboundPacket26_3, Protocol99_1To98_1> {
 
     public BlockItemPacketRewriter99_1(final Protocol99_1To98_1 protocol) {
         super(protocol);

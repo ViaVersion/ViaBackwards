@@ -1,0 +1,124 @@
+/*
+ * This file is part of ViaBackwards - https://github.com/ViaVersion/ViaBackwards
+ * Copyright (C) 2016-2026 ViaVersion and contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter;
+
+import com.viaversion.viabackwards.api.rewriters.EntityRewriter;
+import com.viaversion.viabackwards.protocol.v26_4to26_3.Protocol26_4To26_3;
+import com.viaversion.viaversion.api.minecraft.entities.EntityType;
+import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_3;
+import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
+import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.type.Types;
+import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
+
+public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPacket26_3, Protocol26_4To26_3> {
+
+    private static final EntityDataTypes26_3 MAPPED_DATA_TYPES = VersionedTypes.V26_3.entityDataTypes;
+    private static final int ENTITY_PATHS_SUBSCRIPTION_ID = 5;
+
+    public EntityPacketRewriter26_4(final Protocol26_4To26_3 protocol) {
+        super(protocol, MAPPED_DATA_TYPES.optionalComponentType, MAPPED_DATA_TYPES.booleanType);
+    }
+
+    @Override
+    public void registerPackets() {
+        protocol.appendClientbound(ClientboundPackets26_3.RESPAWN, wrapper -> {
+            wrapper.resetReader();
+
+            wrapper.passthrough(Types.VAR_INT); // Dimension
+            wrapper.passthrough(Types.STRING); // World
+
+            wrapper.write(Types.LONG, 0L); // Seed
+        });
+        protocol.appendClientbound(ClientboundPackets26_3.LOGIN, wrapper -> {
+            wrapper.resetReader();
+
+            wrapper.passthrough(Types.INT); // Entity ID
+            wrapper.passthrough(Types.BOOLEAN); // Hardcore
+            wrapper.passthrough(Types.STRING_ARRAY); // World List
+            wrapper.passthrough(Types.VAR_INT); // Max players
+            wrapper.passthrough(Types.VAR_INT); // View distance
+            wrapper.passthrough(Types.VAR_INT); // Simulation distance
+            wrapper.passthrough(Types.BOOLEAN); // Reduced debug info
+            wrapper.passthrough(Types.BOOLEAN); // Show death screen
+            wrapper.passthrough(Types.BOOLEAN); // Limited crafting
+
+            wrapper.passthrough(Types.VAR_INT); // Dimension
+            wrapper.passthrough(Types.STRING); // World
+
+            wrapper.write(Types.LONG, 0L); // Seed
+        });
+
+        protocol.registerClientbound(ClientboundPackets26_3.DEBUG_ENTITY_VALUE, wrapper -> {
+            wrapper.passthrough(Types.VAR_INT); // Entity id
+            final int subscriptionId = wrapper.passthrough(Types.VAR_INT);
+            final boolean hasValue = wrapper.passthrough(Types.BOOLEAN);
+            if (!hasValue || subscriptionId != ENTITY_PATHS_SUBSCRIPTION_ID) {
+                return;
+            }
+
+            // Path
+            wrapper.passthrough(Types.BOOLEAN); // Reached
+            wrapper.passthrough(Types.INT); // Next node index
+            wrapper.passthrough(Types.BLOCK_POSITION1_14); // Target
+            passthroughNodes(wrapper); // Nodes
+            passthroughNodes(wrapper); // Open set
+            passthroughNodes(wrapper); // Closed set
+            passthroughNodes(wrapper); // Target nodes
+
+            wrapper.passthrough(Types.FLOAT); // Max node distance
+            wrapper.read(Types.VAR_INT); // Stuck countdown
+        });
+    }
+
+    private void passthroughNodes(final PacketWrapper wrapper) {
+        final int size = wrapper.passthrough(Types.VAR_INT);
+        for (int i = 0; i < size; i++) {
+            wrapper.passthrough(Types.INT); // X
+            wrapper.passthrough(Types.INT); // Y
+            wrapper.passthrough(Types.INT); // Z
+            wrapper.passthrough(Types.FLOAT); // Walked distance
+            wrapper.passthrough(Types.FLOAT); // Cost malus
+            wrapper.passthrough(Types.BOOLEAN); // Closed
+            wrapper.passthrough(Types.VAR_INT); // Path type
+            wrapper.passthrough(Types.FLOAT); // F
+        }
+    }
+
+    @Override
+    protected void registerRewrites() {
+        //dataTypeMapper().register();
+
+        registerEntityDataTypeHandler1_20_3(
+            MAPPED_DATA_TYPES.itemType,
+            MAPPED_DATA_TYPES.blockStateType,
+            MAPPED_DATA_TYPES.optionalBlockStateType,
+            MAPPED_DATA_TYPES.particleType,
+            MAPPED_DATA_TYPES.particlesType,
+            MAPPED_DATA_TYPES.componentType,
+            MAPPED_DATA_TYPES.optionalComponentType
+        );
+    }
+
+    @Override
+    public EntityType typeFromId(final int type) {
+        return EntityTypes26_3.getTypeFromId(type);
+    }
+}

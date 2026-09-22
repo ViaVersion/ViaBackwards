@@ -19,16 +19,16 @@ package com.viaversion.viabackwards.protocol.template;
 
 import com.viaversion.viabackwards.api.rewriters.EntityRewriter;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
-import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_21_11;
-import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_1;
+import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_3;
+import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_3;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
-import com.viaversion.viaversion.protocols.v1_21_11to26_1.packet.ClientboundPacket26_1;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 
 // Replace if needed
 //  VersionedTypes
-final class EntityPacketRewriter99_1 extends EntityRewriter<ClientboundPacket26_1, Protocol99_1To98_1> {
+final class EntityPacketRewriter99_1 extends EntityRewriter<ClientboundPacket26_3, Protocol99_1To98_1> {
 
-    private static final EntityDataTypes26_1 MAPPED_DATA_TYPES = VersionedTypes.V26_1.entityDataTypes;
+    private static final EntityDataTypes26_3 MAPPED_DATA_TYPES = VersionedTypes.V26_3.entityDataTypes;
 
     public EntityPacketRewriter99_1(final Protocol99_1To98_1 protocol) {
         super(protocol, MAPPED_DATA_TYPES.optionalComponentType, MAPPED_DATA_TYPES.booleanType);
@@ -59,17 +59,17 @@ final class EntityPacketRewriter99_1 extends EntityRewriter<ClientboundPacket26_
         );
 
         // Remove entity data of new entity type
-        // filter().type(EntityTypes1_21_11.SNIFFER).removeIndex(newIndex);
+        // filter().type(EntityTypes26_3.SNIFFER).removeIndex(newIndex);
     }
 
     @Override
     public void onMappingDataLoaded() {
         super.onMappingDataLoaded();
-        // mapEntityTypeWithData(EntityTypes1_21_11.SNIFFER, EntityTypes1_21_11.RAVAGER).tagName();
+        // mapEntityTypeWithData(EntityTypes26_3.SNIFFER, EntityTypes26_3.RAVAGER).tagName();
     }
 
     @Override
     public EntityType typeFromId(final int type) {
-        return EntityTypes1_21_11.getTypeFromId(type);
+        return EntityTypes26_3.getTypeFromId(type);
     }
 }
