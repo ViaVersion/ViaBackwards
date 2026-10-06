@@ -18,6 +18,7 @@
 package com.viaversion.viabackwards.api.rewriters;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viabackwards.api.BackwardsProtocol;
 import com.viaversion.viaversion.api.connection.UserConnection;
@@ -39,7 +40,20 @@ public class BackwardsRegistryRewriter extends RegistryDataRewriter {
 
     @Override
     public RegistryEntry[] handle(final UserConnection connection, final String key, final RegistryEntry[] entries) {
-        if (Key.stripMinecraftNamespace(key).equals("worldgen/biome")) {
+        final String strippedKey = Key.stripMinecraftNamespace(key);
+        if (strippedKey.endsWith("_sound_variant")) {
+            for (final RegistryEntry entry : entries) {
+                if (entry.tag() == null) {
+                    continue;
+                }
+
+                for (final Map.Entry<String, Tag> soundsEntry : ((CompoundTag) entry.tag()).entrySet()) {
+                    if (soundsEntry.getValue() instanceof CompoundTag sounds) {
+                        updateSoundEvents(sounds);
+                    }
+                }
+            }
+        } else if (strippedKey.equals("worldgen/biome")) {
             for (final RegistryEntry entry : entries) {
                 final CompoundTag biome = (CompoundTag) entry.tag();
                 if (biome == null) {
@@ -110,6 +124,16 @@ public class BackwardsRegistryRewriter extends RegistryDataRewriter {
             updateSound(ambientSounds, "loop");
             updateSound(ambientSounds, "mood");
             updateSound(ambientSounds, "additions");
+        }
+    }
+
+    private void updateSoundEvents(final CompoundTag sounds) {
+        for (final Map.Entry<String, Tag> entry : sounds.entrySet()) {
+            if (entry.getValue() instanceof StringTag) {
+                updateSound(sounds, entry.getKey());
+            } else if (entry.getValue() instanceof CompoundTag soundEvent) {
+                updateSound(soundEvent, "sound_id");
+            }
         }
     }
 

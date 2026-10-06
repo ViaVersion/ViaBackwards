@@ -70,6 +70,8 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
         registerClientbound(ClientboundConfigurationPackets26_3.TRANSFER, this::handleTransfer);
 
         blockRewriter.registerChunksBiomes(ClientboundPackets26_3.CHUNKS_BIOMES);
+
+        registryDataRewriter.remove("block_sound_set");
     }
 
     private void handleTransfer(final PacketWrapper wrapper) {
