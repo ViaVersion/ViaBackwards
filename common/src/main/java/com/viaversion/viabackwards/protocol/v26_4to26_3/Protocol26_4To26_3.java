@@ -26,6 +26,9 @@ import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockPacketRewr
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.ComponentRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.EntityPacketRewriter26_4;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.minecraft.Holder;
+import com.viaversion.viaversion.api.minecraft.Particle;
+import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.protocol.packet.provider.PacketTypesProvider;
 import com.viaversion.viaversion.api.protocol.packet.provider.SimplePacketTypesProvider;
@@ -70,6 +73,43 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
         registerClientbound(ClientboundConfigurationPackets26_3.TRANSFER, this::handleTransfer);
 
         blockRewriter.registerChunksBiomes(ClientboundPackets26_3.CHUNKS_BIOMES);
+
+        appendClientbound(ClientboundPackets26_3.EXPLODE, wrapper -> {
+            wrapper.resetReader();
+
+            wrapper.passthrough(Types.DOUBLE); // X
+            wrapper.passthrough(Types.DOUBLE); // Y
+            wrapper.passthrough(Types.DOUBLE); // Z
+            wrapper.passthrough(Types.FLOAT); // Power
+            wrapper.passthrough(Types.INT); // Block count
+            if (wrapper.passthrough(Types.BOOLEAN)) {
+                wrapper.passthrough(Types.DOUBLE); // Knockback X
+                wrapper.passthrough(Types.DOUBLE); // Knockback Y
+                wrapper.passthrough(Types.DOUBLE); // Knockback Z
+            }
+
+            if (wrapper.read(Types.BOOLEAN)) {
+                wrapper.passthrough(mappedTypes().particle()); // Explosion particle
+            } else {
+                // Air particles
+                final Particle particle = new Particle(MAPPINGS.getParticleMappings().mappedId("block"));
+                particle.add(Types.VAR_INT, 0);
+                wrapper.write(mappedTypes().particle(), particle);
+            }
+
+            final Holder<SoundEvent> sound = wrapper.read(Types.OPTIONAL_SOUND_EVENT);
+            wrapper.write(Types.SOUND_EVENT, sound != null ? sound : Holder.of(new SoundEvent("intentionally_empty", null))); // Explosion sound
+
+            final int blockParticles = wrapper.passthrough(Types.VAR_INT);
+            for (int i = 0; i < blockParticles; i++) {
+                wrapper.passthrough(mappedTypes().particle());
+                wrapper.passthrough(Types.FLOAT); // Scaling
+                wrapper.passthrough(Types.FLOAT); // Speed
+                wrapper.passthrough(Types.VAR_INT); // Weight
+            }
+
+            wrapper.write(Types.BOOLEAN, sound != null); // Play sound
+        });
 
         registryDataRewriter.remove("block_sound_set");
     }
