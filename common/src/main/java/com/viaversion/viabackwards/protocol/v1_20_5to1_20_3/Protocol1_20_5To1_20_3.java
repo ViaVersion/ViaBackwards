@@ -97,7 +97,7 @@ public final class Protocol1_20_5To1_20_3 extends BackwardsProtocol<ClientboundP
         });
         appendClientbound(ClientboundPackets1_20_5.START_CONFIGURATION, wrapper -> wrapper.user().get(RegistryDataStorage.class).clear());
 
-        registerClientbound(State.LOGIN, ClientboundLoginPackets.HELLO, wrapper -> {
+        registerClientbound(State.LOGIN, ClientboundLoginPackets.KEY, wrapper -> {
             wrapper.passthrough(Types.STRING); // Server ID
             wrapper.passthrough(Types.BYTE_ARRAY_PRIMITIVE); // Public key
             wrapper.passthrough(Types.BYTE_ARRAY_PRIMITIVE); // Challenge

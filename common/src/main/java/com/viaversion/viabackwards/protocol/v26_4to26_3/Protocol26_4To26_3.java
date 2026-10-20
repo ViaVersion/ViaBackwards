@@ -21,20 +21,32 @@ import com.viaversion.viabackwards.api.BackwardsProtocol;
 import com.viaversion.viabackwards.api.data.BackwardsMappingData;
 import com.viaversion.viabackwards.api.rewriters.BackwardsRegistryRewriter;
 import com.viaversion.viabackwards.api.rewriters.text.NBTComponentRewriter;
+import com.viaversion.viabackwards.protocol.v26_4to26_3.provider.ConnectionOptionsProvider;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockItemPacketRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockPacketRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.ComponentRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.EntityPacketRewriter26_4;
+import com.viaversion.viabackwards.protocol.v26_4to26_3.storage.ProtocolStorables26_4;
+import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.minecraft.GameProfile;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.Particle;
+import com.viaversion.viaversion.api.platform.providers.ViaProviders;
 import com.viaversion.viaversion.api.minecraft.SoundEvent;
+import com.viaversion.viaversion.api.protocol.Protocol;
+import com.viaversion.viaversion.api.protocol.packet.Direction;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.protocol.packet.State;
 import com.viaversion.viaversion.api.protocol.packet.provider.PacketTypesProvider;
 import com.viaversion.viaversion.api.protocol.packet.provider.SimplePacketTypesProvider;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypesHolder;
+import com.viaversion.viaversion.exception.CancelException;
+import com.viaversion.viaversion.protocols.base.ClientboundLoginPackets;
+import com.viaversion.viaversion.protocols.base.ServerboundLoginPackets;
 import com.viaversion.viaversion.protocols.v1_21_7to1_21_9.packet.ServerboundConfigurationPackets1_21_9;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundConfigurationPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
@@ -46,6 +58,12 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
 import com.viaversion.viaversion.rewriter.ParticleRewriter;
 import com.viaversion.viaversion.rewriter.RecipeDisplayRewriter;
 import com.viaversion.viaversion.rewriter.TagRewriter;
+import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.zip.DataFormatException;
+import java.util.zip.Inflater;
 
 import static com.viaversion.viaversion.util.ProtocolUtil.packetTypeMap;
 
@@ -112,6 +130,157 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
         });
 
         registryDataRewriter.remove("block_sound_set");
+
+        // Server-side, hold back the threshold, then send the login finished and read the acknowledgement in the compressed format without actually compressing.
+        // Client-side, the platform applies it through the ConnectionOptionsProvider.
+        registerClientbound(State.LOGIN, ClientboundLoginPackets.SETUP_COMPRESSION, wrapper -> {
+            wrapper.cancel();
+
+            final ProtocolStorables26_4 storables = wrapper.user().storables(Protocol26_4To26_3.this);
+            storables.setCompressionThreshold(wrapper.read(Types.VAR_INT));
+        });
+        registerClientbound(State.LOGIN, ClientboundLoginPackets.LOGIN_FINISHED, wrapper -> {
+            final UUID uuid = wrapper.passthrough(Types.UUID);
+            final String name = wrapper.passthrough(Types.STRING);
+            final GameProfile.Property[] properties = wrapper.passthrough(Types.PROFILE_PROPERTY_ARRAY);
+            final UUID sessionId = wrapper.passthrough(Types.UUID);
+            final byte options = wrapper.read(Types.BYTE);
+
+            final ProtocolStorables26_4 storables = wrapper.user().storables(Protocol26_4To26_3.this);
+            if ((options & ConnectionOptionsProvider.COMPRESSION) == 0 || storables.compressionThreshold() == -1) {
+                return;
+            }
+
+            if (wrapper.user().isClientSide()) {
+                // Compression is applied after the acknowledgement
+                final ConnectionOptionsProvider provider = Via.getManager().getProviders().get(ConnectionOptionsProvider.class);
+                provider.applyInbound(wrapper.user(), ConnectionOptionsProvider.COMPRESSION, storables.compressionThreshold());
+                storables.setPendingOutboundCompression(true);
+                return;
+            }
+
+            wrapper.cancel();
+
+            final PacketWrapper setupCompression = wrapper.create(ClientboundLoginPackets.SETUP_COMPRESSION);
+            setupCompression.write(Types.VAR_INT, storables.compressionThreshold());
+            setupCompression.send(Protocol26_4To26_3.class);
+
+            final PacketWrapper loginFinished = wrapper.create(ClientboundLoginPackets.LOGIN_FINISHED);
+            loginFinished.write(Types.UUID, uuid);
+            loginFinished.write(Types.STRING, name);
+            loginFinished.write(Types.PROFILE_PROPERTY_ARRAY, properties);
+            loginFinished.write(Types.UUID, sessionId);
+            sendWithUncompressedHeader(loginFinished);
+
+            // Clients older than 1.20.2 don't send the acknowledgement themselves
+            storables.setCompressedLoginAcknowledgement(wrapper.user().getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_20_2));
+        });
+
+        // The compression header's data length is read as the packet id
+        registerServerbound(State.LOGIN, ServerboundLoginPackets.HELLO, this::handleCompressedLoginAcknowledgement);
+        registerServerbound(State.LOGIN, ServerboundLoginPackets.ENCRYPTION_KEY, this::handleCompressedLoginAcknowledgement);
+
+        registerServerbound(State.LOGIN, ServerboundLoginPackets.LOGIN_ACKNOWLEDGED, wrapper -> {
+            final ProtocolStorables26_4 storables = wrapper.user().storables(Protocol26_4To26_3.this);
+            if (!storables.pendingOutboundCompression()) {
+                return;
+            }
+
+            // Send the acknowledgement before outbound compression is applied
+            storables.setPendingOutboundCompression(false);
+            wrapper.sendToServer(Protocol26_4To26_3.class);
+            wrapper.cancel();
+
+            final ConnectionOptionsProvider provider = Via.getManager().getProviders().get(ConnectionOptionsProvider.class);
+            provider.applyOutbound(wrapper.user(), ConnectionOptionsProvider.COMPRESSION, storables.compressionThreshold());
+        });
+
+        registerClientbound(State.LOGIN, ClientboundLoginPackets.APPLY_OPTIONS, wrapper -> {
+            wrapper.cancel();
+
+            final UserConnection user = wrapper.user();
+            final byte options = wrapper.read(Types.BYTE);
+            final int compressionThreshold = user.<ProtocolStorables26_4>storables(Protocol26_4To26_3.this).compressionThreshold();
+            final ConnectionOptionsProvider provider = Via.getManager().getProviders().get(ConnectionOptionsProvider.class);
+            if (user.isClientSide()) {
+                provider.applyInbound(user, options, compressionThreshold);
+            }
+
+            final PacketWrapper optionsApplied = wrapper.create(ServerboundLoginPackets.OPTIONS_APPLIED);
+            optionsApplied.sendToServer(Protocol26_4To26_3.class);
+
+            if (user.isClientSide()) {
+                provider.applyOutbound(user, options, compressionThreshold);
+            }
+        });
+    }
+
+    private void sendWithUncompressedHeader(final PacketWrapper wrapper) {
+        final UserConnection user = wrapper.user();
+        final List<Protocol> protocols = new ArrayList<>();
+        for (final Protocol protocol : user.getProtocolInfo().getPipeline().pipes(Protocol26_4To26_3.class, true, Direction.CLIENTBOUND)) {
+            if (!protocol.isBaseProtocol()) {
+                protocols.add(protocol);
+            }
+        }
+
+        try {
+            wrapper.apply(Direction.CLIENTBOUND, State.LOGIN, protocols);
+        } catch (final CancelException e) {
+            return;
+        }
+
+        final ByteBuf buf = user.getChannel().alloc().buffer();
+        try {
+            Types.VAR_INT.writePrimitive(buf, 0); // Data length, 0 for uncompressed
+            wrapper.writeToBuffer(buf);
+            user.sendRawPacket(buf.retain());
+        } finally {
+            buf.release();
+        }
+    }
+
+    private void handleCompressedLoginAcknowledgement(final PacketWrapper wrapper) {
+        final ProtocolStorables26_4 storables = wrapper.user().storables(this);
+        if (!storables.compressedLoginAcknowledgement()) {
+            return;
+        }
+
+        storables.setCompressedLoginAcknowledgement(false);
+
+        final int dataLength = wrapper.getId();
+        final byte[] data = wrapper.read(Types.REMAINING_BYTES);
+        final byte[] packet;
+        if (dataLength == 0) {
+            packet = data;
+        } else if (dataLength == 1) {
+            packet = inflate(data, dataLength);
+        } else {
+            throw new IllegalArgumentException("Unexpected data length " + dataLength + " for login acknowledgement");
+        }
+
+        if (packet.length != 1 || packet[0] != ServerboundLoginPackets.LOGIN_ACKNOWLEDGED.getId()) {
+            throw new IllegalArgumentException("Expected login acknowledgement");
+        }
+
+        wrapper.setPacketType(ServerboundLoginPackets.LOGIN_ACKNOWLEDGED);
+        wrapper.user().getProtocolInfo().setState(State.CONFIGURATION); // Base protocol tracking only saw the header
+    }
+
+    private static byte[] inflate(final byte[] data, final int dataLength) {
+        final Inflater inflater = new Inflater();
+        try {
+            inflater.setInput(data);
+            final byte[] output = new byte[dataLength];
+            if (inflater.inflate(output) != dataLength) {
+                throw new IllegalArgumentException("Badly compressed login acknowledgement");
+            }
+            return output;
+        } catch (final DataFormatException e) {
+            throw new IllegalArgumentException("Badly compressed login acknowledgement", e);
+        } finally {
+            inflater.end();
+        }
     }
 
     private void handleTransfer(final PacketWrapper wrapper) {
@@ -123,6 +292,16 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
             wrapper.read(Types.STRING); // Key
             wrapper.read(Types.STRING); // Value
         }
+    }
+
+    @Override
+    public void register(final ViaProviders providers) {
+        providers.register(ConnectionOptionsProvider.class, ConnectionOptionsProvider.NOOP);
+    }
+
+    @Override
+    public ProtocolStorables26_4 createStorables() {
+        return new ProtocolStorables26_4();
     }
 
     @Override
@@ -178,7 +357,7 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
 
     @Override
     public VersionedTypesHolder types() {
-        return VersionedTypes.V26_3;
+        return VersionedTypes.V26_4;
     }
 
     @Override

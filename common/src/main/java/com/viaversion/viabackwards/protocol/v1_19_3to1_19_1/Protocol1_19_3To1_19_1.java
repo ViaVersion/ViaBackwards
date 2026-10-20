@@ -172,7 +172,7 @@ public final class Protocol1_19_3To1_19_1 extends BackwardsProtocol<ClientboundP
                 });
             }
         });
-        registerClientbound(State.LOGIN, ClientboundLoginPackets.HELLO, new PacketHandlers() {
+        registerClientbound(State.LOGIN, ClientboundLoginPackets.KEY, new PacketHandlers() {
             @Override
             public void register() {
                 map(Types.STRING); // Server id

@@ -26,7 +26,9 @@ import com.velocitypowered.api.plugin.Dependency;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.viaversion.viabackwards.api.ViaBackwardsPlatform;
+import com.viaversion.viabackwards.protocol.v26_4to26_3.provider.ConnectionOptionsProvider;
 import com.viaversion.viabackwards.utils.VersionInfo;
+import com.viaversion.viabackwards.velocity.VelocityConnectionOptionsProvider;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.velocity.util.LoggerWrapper;
 import java.io.File;
@@ -54,6 +56,12 @@ public class VelocityPlugin implements ViaBackwardsPlatform {
         this.logger = new LoggerWrapper(loggerSlf4j);
         Via.getManager().addEnableListener(() -> this.init(new File(getDataFolder(), "config.yml")));
         Via.getManager().addPostEnableListener(this::enable);
+    }
+
+    @Override
+    public void enable() {
+        ViaBackwardsPlatform.super.enable();
+        Via.getManager().getProviders().use(ConnectionOptionsProvider.class, new VelocityConnectionOptionsProvider());
     }
 
     @Override
