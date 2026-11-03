@@ -46,6 +46,9 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.passthrough(Types.STRING); // World
 
             wrapper.write(Types.LONG, 0L); // Seed
+            wrapper.passthrough(Types.VAR_INT); // Gamemode
+            wrapper.passthrough(Types.OPTIONAL_VAR_INT); // Previous gamemode
+            wrapper.write(Types.BOOLEAN, false); // Debug
         });
         protocol.appendClientbound(ClientboundPackets26_3.LOGIN, wrapper -> {
             wrapper.resetReader();
@@ -64,6 +67,30 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.passthrough(Types.STRING); // World
 
             wrapper.write(Types.LONG, 0L); // Seed
+            wrapper.passthrough(Types.VAR_INT); // Gamemode
+            wrapper.passthrough(Types.OPTIONAL_VAR_INT); // Previous gamemode
+            wrapper.write(Types.BOOLEAN, false); // Debug
+        });
+
+        protocol.registerClientbound(ClientboundPackets26_3.MOVE_ENTITY_POS, this::handleVecDelta);
+        protocol.registerClientbound(ClientboundPackets26_3.MOVE_ENTITY_POS_ROT, this::handleVecDelta);
+        protocol.registerClientbound(ClientboundPackets26_3.ENTITY_POSITION_SYNC, wrapper -> {
+            wrapper.passthrough(Types.VAR_INT); // Entity ID
+
+            final int pathType = wrapper.passthrough(Types.VAR_INT);
+            if (pathType != 1) { // Stepped path
+                return;
+            }
+
+            final int steps = wrapper.passthrough(Types.VAR_INT);
+            for (int i = 0; i < steps; i++) {
+                wrapper.passthrough(Types.DOUBLE); // X
+                wrapper.passthrough(Types.DOUBLE); // Y
+                wrapper.passthrough(Types.DOUBLE); // Z
+                wrapper.passthrough(Types.VAR_INT); // Ticks
+            }
+
+            wrapper.read(Types.BOOLEAN); // Start immediately
         });
 
         protocol.registerClientbound(ClientboundPackets26_3.DEBUG_ENTITY_VALUE, wrapper -> {
@@ -86,6 +113,15 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.passthrough(Types.FLOAT); // Max node distance
             wrapper.read(Types.VAR_INT); // Stuck countdown
         });
+    }
+
+    private void handleVecDelta(final PacketWrapper wrapper) {
+        wrapper.passthrough(Types.VAR_INT); // Entity ID
+
+        final int flags = wrapper.passthrough(Types.VAR_INT);
+        if ((flags >> 1) != 0) {
+            wrapper.read(Types.BOOLEAN); // Start immediately
+        }
     }
 
     private void passthroughNodes(final PacketWrapper wrapper) {
