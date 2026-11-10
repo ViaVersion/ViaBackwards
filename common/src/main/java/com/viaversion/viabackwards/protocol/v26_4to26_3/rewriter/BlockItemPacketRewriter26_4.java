@@ -23,13 +23,13 @@ import com.viaversion.viabackwards.protocol.v26_4to26_3.Protocol26_4To26_3;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
 import com.viaversion.viaversion.api.minecraft.item.Item;
-import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
 
 import static com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.BlockItemPacketRewriter26_4.downgradeData;
 import static com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.BlockItemPacketRewriter26_4.upgradeData;
 
-public final class BlockItemPacketRewriter26_4 extends BackwardsStructuredItemRewriter<ClientboundPacket26_3, ServerboundPacket26_3, Protocol26_4To26_3> {
+public final class BlockItemPacketRewriter26_4 extends BackwardsStructuredItemRewriter<ClientboundPacket26_4, ServerboundPacket26_3, Protocol26_4To26_3> {
 
     public BlockItemPacketRewriter26_4(final Protocol26_4To26_3 protocol) {
         super(protocol);

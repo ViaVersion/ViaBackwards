@@ -25,10 +25,11 @@ import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes2
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
-import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 
-public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPacket26_3, Protocol26_4To26_3> {
+public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPacket26_4, Protocol26_4To26_3> {
 
     private static final EntityDataTypes26_3 MAPPED_DATA_TYPES = VersionedTypes.V26_3.entityDataTypes;
     private static final int ENTITY_PATHS_SUBSCRIPTION_ID = 5;
@@ -39,7 +40,7 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
 
     @Override
     public void registerPackets() {
-        protocol.appendClientbound(ClientboundPackets26_3.RESPAWN, wrapper -> {
+        protocol.appendClientbound(ClientboundPackets26_4.RESPAWN, wrapper -> {
             wrapper.resetReader();
 
             wrapper.passthrough(Types.VAR_INT); // Dimension
@@ -50,7 +51,7 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.passthrough(Types.OPTIONAL_VAR_INT); // Previous gamemode
             wrapper.write(Types.BOOLEAN, false); // Debug
         });
-        protocol.appendClientbound(ClientboundPackets26_3.LOGIN, wrapper -> {
+        protocol.appendClientbound(ClientboundPackets26_4.LOGIN, wrapper -> {
             wrapper.resetReader();
 
             wrapper.passthrough(Types.INT); // Entity ID
@@ -72,28 +73,41 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.write(Types.BOOLEAN, false); // Debug
         });
 
-        protocol.registerClientbound(ClientboundPackets26_3.MOVE_ENTITY_POS, this::handleVecDelta);
-        protocol.registerClientbound(ClientboundPackets26_3.MOVE_ENTITY_POS_ROT, this::handleVecDelta);
-        protocol.registerClientbound(ClientboundPackets26_3.ENTITY_POSITION_SYNC, wrapper -> {
-            wrapper.passthrough(Types.VAR_INT); // Entity ID
+        protocol.registerClientbound(ClientboundPackets26_4.MOVE_ENTITY_POS, this::handleVecDelta);
+        protocol.registerClientbound(ClientboundPackets26_4.MOVE_ENTITY_POS_ROT, this::handleVecDelta);
+        protocol.registerClientbound(ClientboundPackets26_4.ENTITY_POSITION_SYNC, wrapper -> {
+            final int entityId = wrapper.passthrough(Types.VAR_INT); // Entity ID
 
             final int pathType = wrapper.passthrough(Types.VAR_INT);
-            if (pathType != 1) { // Stepped path
-                return;
-            }
+            if (pathType == 1) { // Stepped path
+                final int steps = wrapper.passthrough(Types.VAR_INT);
+                for (int i = 0; i < steps; i++) {
+                    wrapper.passthrough(Types.DOUBLE); // X
+                    wrapper.passthrough(Types.DOUBLE); // Y
+                    wrapper.passthrough(Types.DOUBLE); // Z
+                    wrapper.passthrough(Types.VAR_INT); // Ticks
+                }
 
-            final int steps = wrapper.passthrough(Types.VAR_INT);
-            for (int i = 0; i < steps; i++) {
+                wrapper.read(Types.BOOLEAN); // Start immediately
+            } else {
                 wrapper.passthrough(Types.DOUBLE); // X
                 wrapper.passthrough(Types.DOUBLE); // Y
                 wrapper.passthrough(Types.DOUBLE); // Z
-                wrapper.passthrough(Types.VAR_INT); // Ticks
             }
 
-            wrapper.read(Types.BOOLEAN); // Start immediately
+            wrapper.passthrough(Types.FLOAT); // Y rot
+            wrapper.passthrough(Types.FLOAT); // X rot
+            final float yHeadRot = wrapper.read(Types.FLOAT);
+            wrapper.passthrough(Types.BOOLEAN); // On ground
+
+            // The server doesn't send the head rotation again if it was included here
+            final PacketWrapper rotateHead = wrapper.create(ClientboundPackets26_3.ROTATE_HEAD);
+            rotateHead.write(Types.VAR_INT, entityId);
+            rotateHead.write(Types.BYTE, (byte) Math.floor(yHeadRot * 256F / 360F));
+            rotateHead.send(Protocol26_4To26_3.class);
         });
 
-        protocol.registerClientbound(ClientboundPackets26_3.DEBUG_ENTITY_VALUE, wrapper -> {
+        protocol.registerClientbound(ClientboundPackets26_4.DEBUG_ENTITY_VALUE, wrapper -> {
             wrapper.passthrough(Types.VAR_INT); // Entity id
             final int subscriptionId = wrapper.passthrough(Types.VAR_INT);
             final boolean hasValue = wrapper.passthrough(Types.BOOLEAN);

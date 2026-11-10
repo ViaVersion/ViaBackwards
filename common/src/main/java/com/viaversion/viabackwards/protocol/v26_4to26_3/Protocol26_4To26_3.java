@@ -29,9 +29,11 @@ import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.EntityPacketRew
 import com.viaversion.viabackwards.protocol.v26_4to26_3.storage.ProtocolStorables26_4;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.data.entity.EntityTracker;
 import com.viaversion.viaversion.api.minecraft.GameProfile;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.Particle;
+import com.viaversion.viaversion.api.minecraft.Vector3d;
 import com.viaversion.viaversion.api.platform.providers.ViaProviders;
 import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.protocol.Protocol;
@@ -55,6 +57,10 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket2
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.rewriter.RecipeDisplayRewriter26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundConfigurationPackets26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.CommandRewriter26_4;
 import com.viaversion.viaversion.rewriter.ParticleRewriter;
 import com.viaversion.viaversion.rewriter.RecipeDisplayRewriter;
 import com.viaversion.viaversion.rewriter.TagRewriter;
@@ -67,32 +73,32 @@ import java.util.zip.Inflater;
 
 import static com.viaversion.viaversion.util.ProtocolUtil.packetTypeMap;
 
-public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacket26_3, ClientboundPacket26_3, ServerboundPacket26_3, ServerboundPacket26_3> {
+public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacket26_4, ClientboundPacket26_3, ServerboundPacket26_3, ServerboundPacket26_3> {
 
     public static final BackwardsMappingData MAPPINGS = new BackwardsMappingData("26.4", "26.3", Protocol26_3To26_4.class);
     private final EntityPacketRewriter26_4 entityRewriter = new EntityPacketRewriter26_4(this);
     private final BlockItemPacketRewriter26_4 itemRewriter = new BlockItemPacketRewriter26_4(this);
-    private final ParticleRewriter<ClientboundPacket26_3> particleRewriter = new ParticleRewriter<>(this);
-    private final NBTComponentRewriter<ClientboundPacket26_3> translatableRewriter = new ComponentRewriter26_4(this);
-    private final TagRewriter<ClientboundPacket26_3> tagRewriter = new TagRewriter<>(this);
+    private final ParticleRewriter<ClientboundPacket26_4> particleRewriter = new ParticleRewriter<>(this);
+    private final NBTComponentRewriter<ClientboundPacket26_4> translatableRewriter = new ComponentRewriter26_4(this);
+    private final TagRewriter<ClientboundPacket26_4> tagRewriter = new TagRewriter<>(this);
     private final BackwardsRegistryRewriter registryDataRewriter = new BackwardsRegistryRewriter(this);
     private final BlockPacketRewriter26_4 blockRewriter = new BlockPacketRewriter26_4(this);
-    private final RecipeDisplayRewriter<ClientboundPacket26_3> recipeRewriter = new RecipeDisplayRewriter26_3<>(this);
+    private final RecipeDisplayRewriter<ClientboundPacket26_4> recipeRewriter = new RecipeDisplayRewriter26_3<>(this);
 
     public Protocol26_4To26_3() {
-        super(ClientboundPacket26_3.class, ClientboundPacket26_3.class, ServerboundPacket26_3.class, ServerboundPacket26_3.class);
+        super(ClientboundPacket26_4.class, ClientboundPacket26_3.class, ServerboundPacket26_3.class, ServerboundPacket26_3.class);
     }
 
     @Override
     protected void registerPackets() {
         super.registerPackets();
 
-        registerClientbound(ClientboundPackets26_3.TRANSFER, this::handleTransfer);
-        registerClientbound(ClientboundConfigurationPackets26_3.TRANSFER, this::handleTransfer);
+        registerClientbound(ClientboundPackets26_4.TRANSFER, this::handleTransfer);
+        registerClientbound(ClientboundConfigurationPackets26_4.TRANSFER, this::handleTransfer);
 
-        blockRewriter.registerChunksBiomes(ClientboundPackets26_3.CHUNKS_BIOMES);
+        blockRewriter.registerChunksBiomes(ClientboundPackets26_4.CHUNKS_BIOMES);
 
-        appendClientbound(ClientboundPackets26_3.EXPLODE, wrapper -> {
+        appendClientbound(ClientboundPackets26_4.EXPLODE, wrapper -> {
             wrapper.resetReader();
 
             wrapper.passthrough(Types.DOUBLE); // X
@@ -100,23 +106,16 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
             wrapper.passthrough(Types.DOUBLE); // Z
             wrapper.passthrough(Types.FLOAT); // Power
             wrapper.passthrough(Types.INT); // Block count
-            if (wrapper.passthrough(Types.BOOLEAN)) {
-                wrapper.passthrough(Types.DOUBLE); // Knockback X
-                wrapper.passthrough(Types.DOUBLE); // Knockback Y
-                wrapper.passthrough(Types.DOUBLE); // Knockback Z
-            }
+            wrapper.write(Types.BOOLEAN, false); // Player knockback, now sent as added entity motion
 
             if (wrapper.read(Types.BOOLEAN)) {
                 wrapper.passthrough(mappedTypes().particle()); // Explosion particle
             } else {
-                // Air particles
-                final Particle particle = new Particle(MAPPINGS.getParticleMappings().mappedId("block"));
-                particle.add(Types.VAR_INT, 0);
-                wrapper.write(mappedTypes().particle(), particle);
+                wrapper.write(mappedTypes().particle(), airParticle());
             }
 
             final Holder<SoundEvent> sound = wrapper.read(Types.OPTIONAL_SOUND_EVENT);
-            wrapper.write(Types.SOUND_EVENT, sound != null ? sound : Holder.of(new SoundEvent("intentionally_empty", null))); // Explosion sound
+            wrapper.write(Types.SOUND_EVENT, sound != null ? sound : emptySound()); // Explosion sound
 
             final int blockParticles = wrapper.passthrough(Types.VAR_INT);
             for (int i = 0; i < blockParticles; i++) {
@@ -128,6 +127,77 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
 
             wrapper.write(Types.BOOLEAN, sound != null); // Play sound
         });
+
+        // Only sent for the player's knockback, emulate via an explosion
+        registerClientbound(ClientboundPackets26_4.ADD_ENTITY_MOTION, ClientboundPackets26_3.EXPLODE, wrapper -> {
+            final int entityId = wrapper.read(Types.VAR_INT);
+            final Vector3d impulse = wrapper.read(Types.LOW_PRECISION_VECTOR);
+            final EntityTracker tracker = entityRewriter.tracker(wrapper.user());
+            if (!tracker.hasClientEntityId() || tracker.clientEntityId() != entityId) {
+                wrapper.cancel();
+                return;
+            }
+
+            wrapper.write(Types.DOUBLE, 0D); // X
+            wrapper.write(Types.DOUBLE, 20_000D); // Y
+            wrapper.write(Types.DOUBLE, 0D); // Z
+            wrapper.write(Types.FLOAT, 0F); // Power
+            wrapper.write(Types.INT, 0); // Block count
+            wrapper.write(Types.BOOLEAN, true);
+            wrapper.write(Types.VECTOR3D, impulse); // Player knockback
+            wrapper.write(mappedTypes().particle(), airParticle()); // Explosion particle
+            wrapper.write(Types.SOUND_EVENT, emptySound()); // Explosion sound
+            wrapper.write(Types.VAR_INT, 0); // Block particles
+            wrapper.write(Types.BOOLEAN, false); // Play sound
+        });
+
+        final CommandRewriter26_4<ClientboundPacket26_4> commandRewriter = new CommandRewriter26_4<>(this) {
+            @Override
+            public void handleArgument(final PacketWrapper wrapper, final String argumentType) {
+                switch (argumentType) {
+                    case "minecraft:time" -> {
+                        final byte flags = wrapper.read(Types.BYTE);
+                        final int minimum = (flags & 0x01) != 0 ? wrapper.read(Types.INT) : Integer.MIN_VALUE;
+                        if ((flags & 0x02) != 0) {
+                            wrapper.read(Types.INT); // Maximum
+                        }
+                        wrapper.write(Types.INT, minimum);
+                    }
+                    case "minecraft:vec2", "minecraft:vec3" -> wrapper.read(Types.BOOLEAN); // Auto center
+                    case "minecraft:loot_table", "minecraft:loot_predicate", "minecraft:loot_modifier", "minecraft:context_float_provider",
+                         "minecraft:context_int_provider", "minecraft:slot_source" -> wrapper.read(Types.VAR_INT); // Context key set
+                    case "minecraft:pattern" -> {
+                        wrapper.read(Types.STRING); // Pattern
+                        wrapper.read(Types.TRUSTED_OPTIONAL_TAG); // Error message
+                        wrapper.write(Types.VAR_INT, 1); // Quotable string
+                    }
+                    default -> super.handleArgument(wrapper, argumentType);
+                }
+            }
+
+            @Override
+            protected void handleSuggestionType(final PacketWrapper wrapper) {
+                final int suggestionType = wrapper.read(Types.VAR_INT);
+                if (suggestionType == 4) { // Literal suggestion
+                    wrapper.read(Types.STRING_ARRAY); // Values
+                }
+
+                final String suggestionTypeKey = switch (suggestionType) {
+                    case 1 -> "minecraft:available_sounds";
+                    case 2 -> "minecraft:summonable_entities";
+                    case 3 -> "minecraft:post_effects";
+                    default -> "minecraft:ask_server";
+                };
+                wrapper.write(Types.STRING, suggestionTypeKey);
+            }
+
+            @Override
+            protected String mappedStringArgumentType() {
+                return "brigadier:string";
+            }
+        };
+        replaceClientbound(ClientboundPackets26_4.COMMANDS, commandRewriter::handle1_19);
+        cancelClientbound(ClientboundConfigurationPackets26_4.COMMANDS);
 
         registryDataRewriter.remove("block_sound_set");
 
@@ -213,6 +283,16 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
                 provider.applyOutbound(user, options, compressionThreshold);
             }
         });
+    }
+
+    private static Particle airParticle() {
+        final Particle particle = new Particle(MAPPINGS.getParticleMappings().mappedId("block"));
+        particle.add(Types.VAR_INT, 0);
+        return particle;
+    }
+
+    private static Holder<SoundEvent> emptySound() {
+        return Holder.of(new SoundEvent("intentionally_empty", null));
     }
 
     private void sendWithUncompressedHeader(final PacketWrapper wrapper) {
@@ -331,7 +411,7 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
     }
 
     @Override
-    public RecipeDisplayRewriter<ClientboundPacket26_3> getRecipeRewriter() {
+    public RecipeDisplayRewriter<ClientboundPacket26_4> getRecipeRewriter() {
         return recipeRewriter;
     }
 
@@ -341,17 +421,17 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
     }
 
     @Override
-    public ParticleRewriter<ClientboundPacket26_3> getParticleRewriter() {
+    public ParticleRewriter<ClientboundPacket26_4> getParticleRewriter() {
         return particleRewriter;
     }
 
     @Override
-    public NBTComponentRewriter<ClientboundPacket26_3> getComponentRewriter() {
+    public NBTComponentRewriter<ClientboundPacket26_4> getComponentRewriter() {
         return translatableRewriter;
     }
 
     @Override
-    public TagRewriter<ClientboundPacket26_3> getTagRewriter() {
+    public TagRewriter<ClientboundPacket26_4> getTagRewriter() {
         return tagRewriter;
     }
 
@@ -366,9 +446,9 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
     }
 
     @Override
-    protected PacketTypesProvider<ClientboundPacket26_3, ClientboundPacket26_3, ServerboundPacket26_3, ServerboundPacket26_3> createPacketTypesProvider() {
+    protected PacketTypesProvider<ClientboundPacket26_4, ClientboundPacket26_3, ServerboundPacket26_3, ServerboundPacket26_3> createPacketTypesProvider() {
         return new SimplePacketTypesProvider<>(
-            packetTypeMap(unmappedClientboundPacketType, ClientboundPackets26_3.class, ClientboundConfigurationPackets26_3.class),
+            packetTypeMap(unmappedClientboundPacketType, ClientboundPackets26_4.class, ClientboundConfigurationPackets26_4.class),
             packetTypeMap(mappedClientboundPacketType, ClientboundPackets26_3.class, ClientboundConfigurationPackets26_3.class),
             packetTypeMap(mappedServerboundPacketType, ServerboundPackets26_3.class, ServerboundConfigurationPackets1_21_9.class),
             packetTypeMap(unmappedServerboundPacketType, ServerboundPackets26_3.class, ServerboundConfigurationPackets1_21_9.class)

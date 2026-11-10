@@ -31,18 +31,18 @@ import com.viaversion.viaversion.api.type.types.chunk.ChunkBiomesType1_21_5;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkBiomesType26_4;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType26_1;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType26_4;
-import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket26_3;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
 import com.viaversion.viaversion.rewriter.block.BlockRewriter1_21_5;
 
 import static com.viaversion.viaversion.util.MathUtil.ceilLog2;
 
-public final class BlockPacketRewriter26_4 extends BlockRewriter1_21_5<ClientboundPacket26_3> {
+public final class BlockPacketRewriter26_4 extends BlockRewriter1_21_5<ClientboundPacket26_4> {
 
     public BlockPacketRewriter26_4(final Protocol26_4To26_3 protocol) {
         super(protocol, ChunkType26_4::new, ChunkType26_1::new);
     }
 
-    public void registerChunksBiomes(final ClientboundPacket26_3 packetType) {
+    public void registerChunksBiomes(final ClientboundPacket26_4 packetType) {
         protocol.registerClientbound(packetType, wrapper -> {
             final EntityTracker tracker = protocol.getEntityRewriter().tracker(wrapper.user());
             final int globalPaletteBiomeBits = ceilLog2(tracker.biomesSent());
