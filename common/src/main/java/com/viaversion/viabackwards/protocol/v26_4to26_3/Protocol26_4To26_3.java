@@ -17,15 +17,19 @@
  */
 package com.viaversion.viabackwards.protocol.v26_4to26_3;
 
+import com.google.common.base.Supplier;
+import com.google.common.base.Suppliers;
 import com.viaversion.viabackwards.api.BackwardsProtocol;
 import com.viaversion.viabackwards.api.data.BackwardsMappingData;
 import com.viaversion.viabackwards.api.rewriters.BackwardsRegistryRewriter;
 import com.viaversion.viabackwards.api.rewriters.text.NBTComponentRewriter;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.provider.ConnectionOptionsProvider;
+import com.viaversion.viabackwards.protocol.v26_4to26_3.provider.KeyExchangeProvider;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockItemPacketRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockPacketRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.ComponentRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.EntityPacketRewriter26_4;
+import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.ParticleRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.storage.ProtocolStorables26_4;
 import com.viaversion.viaversion.api.Via;
 import com.viaversion.viaversion.api.connection.UserConnection;
@@ -33,9 +37,9 @@ import com.viaversion.viaversion.api.data.entity.EntityTracker;
 import com.viaversion.viaversion.api.minecraft.GameProfile;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.Particle;
+import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.Vector3d;
 import com.viaversion.viaversion.api.platform.providers.ViaProviders;
-import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.protocol.Protocol;
 import com.viaversion.viaversion.api.protocol.packet.Direction;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
@@ -57,28 +61,42 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket2
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.rewriter.RecipeDisplayRewriter26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.crypto.ConnectionCiphers;
+import com.viaversion.viaversion.protocols.v26_3to26_4.crypto.LegacyEncryption;
+import com.viaversion.viaversion.protocols.v26_3to26_4.crypto.SessionKeys26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundConfigurationPackets26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.provider.SessionAuthenticationProvider;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.CommandRewriter26_4;
 import com.viaversion.viaversion.rewriter.ParticleRewriter;
 import com.viaversion.viaversion.rewriter.RecipeDisplayRewriter;
 import com.viaversion.viaversion.rewriter.TagRewriter;
+import com.viaversion.viaversion.util.ComponentUtil;
 import io.netty.buffer.ByteBuf;
+import java.security.GeneralSecurityException;
+import java.security.KeyPair;
+import java.security.MessageDigest;
+import java.security.PublicKey;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
+import javax.crypto.Cipher;
+import javax.crypto.SecretKey;
 
 import static com.viaversion.viaversion.util.ProtocolUtil.packetTypeMap;
 
 public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacket26_4, ClientboundPacket26_3, ServerboundPacket26_3, ServerboundPacket26_3> {
 
     public static final BackwardsMappingData MAPPINGS = new BackwardsMappingData("26.4", "26.3", Protocol26_3To26_4.class);
+    private static final String LEGACY_SERVER_ID = "";
+    private static final Supplier<KeyPair> LEGACY_KEY_PAIR = Suppliers.memoize(LegacyEncryption::createKeyPair);
     private final EntityPacketRewriter26_4 entityRewriter = new EntityPacketRewriter26_4(this);
     private final BlockItemPacketRewriter26_4 itemRewriter = new BlockItemPacketRewriter26_4(this);
-    private final ParticleRewriter<ClientboundPacket26_4> particleRewriter = new ParticleRewriter<>(this);
+    private final ParticleRewriter<ClientboundPacket26_4> particleRewriter = new ParticleRewriter26_4(this);
     private final NBTComponentRewriter<ClientboundPacket26_4> translatableRewriter = new ComponentRewriter26_4(this);
     private final TagRewriter<ClientboundPacket26_4> tagRewriter = new TagRewriter<>(this);
     private final BackwardsRegistryRewriter registryDataRewriter = new BackwardsRegistryRewriter(this);
@@ -171,6 +189,9 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
                         wrapper.read(Types.TRUSTED_OPTIONAL_TAG); // Error message
                         wrapper.write(Types.VAR_INT, 1); // Quotable string
                     }
+                    case "minecraft:word" -> wrapper.write(Types.VAR_INT, 0); // String type
+                    case "minecraft:quoted_string" -> wrapper.write(Types.VAR_INT, 1); // String type
+                    case "minecraft:greedy_string" -> wrapper.write(Types.VAR_INT, 2); // String type
                     default -> super.handleArgument(wrapper, argumentType);
                 }
             }
@@ -192,14 +213,16 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
             }
 
             @Override
-            protected String mappedStringArgumentType() {
-                return "brigadier:string";
+            protected void writeQuotableStringArgument(final PacketWrapper wrapper) {
+                wrapper.write(Types.VAR_INT, mappedArgumentTypeId("brigadier:string"));
+                wrapper.write(Types.VAR_INT, 1); // Quotable string
             }
         };
         replaceClientbound(ClientboundPackets26_4.COMMANDS, commandRewriter::handle1_19);
         cancelClientbound(ClientboundConfigurationPackets26_4.COMMANDS);
 
         registryDataRewriter.remove("block_sound_set");
+        registryDataRewriter.remove("dispense_behavior");
 
         // Server-side, hold back the threshold, then send the login finished and read the acknowledgement in the compressed format without actually compressing.
         // Client-side, the platform applies it through the ConnectionOptionsProvider.
@@ -247,8 +270,22 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
         });
 
         // The compression header's data length is read as the packet id
-        registerServerbound(State.LOGIN, ServerboundLoginPackets.HELLO, this::handleCompressedLoginAcknowledgement);
-        registerServerbound(State.LOGIN, ServerboundLoginPackets.ENCRYPTION_KEY, this::handleCompressedLoginAcknowledgement);
+        registerServerbound(State.LOGIN, ServerboundLoginPackets.HELLO, wrapper -> {
+            if (handleCompressedLoginAcknowledgement(wrapper)) {
+                return;
+            }
+
+            final ProtocolStorables26_4 storables = wrapper.user().storables(Protocol26_4To26_3.this);
+            storables.setUsername(wrapper.passthrough(Types.STRING));
+        });
+        registerServerbound(State.LOGIN, ServerboundLoginPackets.ENCRYPTION_KEY, wrapper -> {
+            if (!handleCompressedLoginAcknowledgement(wrapper)) {
+                handleEncryptionResponse(wrapper);
+            }
+        });
+
+        // The key exchange changed considerably and can't be translated directly
+        registerClientbound(State.LOGIN, ClientboundLoginPackets.KEY, this::handleEncryptionRequest);
 
         registerServerbound(State.LOGIN, ServerboundLoginPackets.LOGIN_ACKNOWLEDGED, wrapper -> {
             final ProtocolStorables26_4 storables = wrapper.user().storables(Protocol26_4To26_3.this);
@@ -281,6 +318,13 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
 
             if (user.isClientSide()) {
                 provider.applyOutbound(user, options, compressionThreshold);
+            } else if ((options & ConnectionOptionsProvider.ENCRYPTION) != 0) {
+                final ProtocolStorables26_4 storables = user.storables(Protocol26_4To26_3.this);
+                if (storables.pendingCipherSwap()) {
+                    // The server enabled its encryption, keep the client's
+                    storables.setPendingCipherSwap(false);
+                    ConnectionCiphers.removeServerCiphers(user.getChannel().pipeline());
+                }
             }
         });
     }
@@ -320,10 +364,10 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
         }
     }
 
-    private void handleCompressedLoginAcknowledgement(final PacketWrapper wrapper) {
+    private boolean handleCompressedLoginAcknowledgement(final PacketWrapper wrapper) {
         final ProtocolStorables26_4 storables = wrapper.user().storables(this);
         if (!storables.compressedLoginAcknowledgement()) {
-            return;
+            return false;
         }
 
         storables.setCompressedLoginAcknowledgement(false);
@@ -345,6 +389,102 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
 
         wrapper.setPacketType(ServerboundLoginPackets.LOGIN_ACKNOWLEDGED);
         wrapper.user().getProtocolInfo().setState(State.CONFIGURATION); // Base protocol tracking only saw the header
+        return true;
+    }
+
+    private void handleEncryptionRequest(final PacketWrapper wrapper) {
+        final long salt = wrapper.read(Types.LONG);
+        final String serverId = wrapper.read(Types.STRING);
+        final byte[] serverKeyBytes = wrapper.read(Types.BYTE_ARRAY_PRIMITIVE);
+        final boolean shouldAuthenticate = wrapper.read(Types.BOOLEAN);
+
+        final UserConnection user = wrapper.user();
+        final ProtocolStorables26_4 storables = user.storables(this);
+        try {
+            final PublicKey serverKey = SessionKeys26_4.decodePublicKey(serverKeyBytes);
+            if (user.isClientSide()) {
+                // The platform has to perform the new key exchange itself
+                wrapper.cancel();
+
+                final String username = Objects.requireNonNull(storables.username(), "Player name not initialized");
+                final KeyPair keyPair = SessionKeys26_4.createKeyPair();
+                final SessionKeys26_4 sessionKeys = SessionKeys26_4.create(
+                    false, keyPair, username, serverKey, serverId, user.getProtocolInfo().serverProtocolVersion().getOriginalVersion(), salt, shouldAuthenticate
+                );
+                final KeyExchangeProvider.KeyExchange keyExchange = new KeyExchangeProvider.KeyExchange(user, sessionKeys, keyPair.getPublic(), shouldAuthenticate);
+                Via.getManager().getProviders().get(KeyExchangeProvider.class).handleKeyExchange(user, keyExchange);
+                return;
+            }
+
+            if (shouldAuthenticate && !Via.getManager().getProviders().get(SessionAuthenticationProvider.class).isSupported()) {
+                wrapper.setPacketType(ClientboundLoginPackets.LOGIN_DISCONNECT);
+                wrapper.write(Types.COMPONENT, ComponentUtil.plainToJson("This server does not support online mode logins of clients older than 26.4"));
+                return;
+            }
+
+            final byte[] challenge = LegacyEncryption.createChallenge();
+            storables.setKeyExchange(new ProtocolStorables26_4.KeyExchange(salt, serverId, serverKey, shouldAuthenticate, challenge));
+
+            wrapper.write(Types.STRING, LEGACY_SERVER_ID);
+            wrapper.write(Types.BYTE_ARRAY_PRIMITIVE, LEGACY_KEY_PAIR.get().getPublic().getEncoded());
+            wrapper.write(Types.BYTE_ARRAY_PRIMITIVE, challenge);
+            wrapper.write(Types.BOOLEAN, shouldAuthenticate);
+        } catch (final GeneralSecurityException e) {
+            throw new IllegalStateException("Failed to handle encryption request", e);
+        }
+    }
+
+    private void handleEncryptionResponse(final PacketWrapper wrapper) {
+        final UserConnection user = wrapper.user();
+        if (user.isClientSide()) {
+            return;
+        }
+
+        final byte[] encryptedSecretKey = wrapper.read(Types.BYTE_ARRAY_PRIMITIVE);
+        final byte[] encryptedChallenge = wrapper.read(Types.BYTE_ARRAY_PRIMITIVE);
+        final ProtocolStorables26_4 storables = user.storables(this);
+        final ProtocolStorables26_4.KeyExchange keyExchange = Objects.requireNonNull(storables.keyExchange(), "Not in key exchange");
+        final String username = Objects.requireNonNull(storables.username(), "Player name not initialized");
+        storables.setKeyExchange(null);
+        try {
+            final KeyPair legacyKeyPair = LEGACY_KEY_PAIR.get();
+            // 1.19-1.19.2 clients that sign the challenge instead have it passed on as is by earlier protocols
+            final byte[] challenge = encryptedChallenge.length == keyExchange.challenge().length
+                ? encryptedChallenge : LegacyEncryption.decrypt(legacyKeyPair.getPrivate(), encryptedChallenge);
+            if (!MessageDigest.isEqual(keyExchange.challenge(), challenge)) {
+                wrapper.cancel();
+                disconnect(user, "Invalid key exchange");
+                return;
+            }
+
+            final SecretKey secretKey = LegacyEncryption.decodeSecretKey(LegacyEncryption.decrypt(legacyKeyPair.getPrivate(), encryptedSecretKey));
+            final KeyPair keyPair = SessionKeys26_4.createKeyPair();
+            final SessionKeys26_4 sessionKeys = SessionKeys26_4.create(
+                false, keyPair, username, keyExchange.serverKey(), keyExchange.serverId(),
+                user.getProtocolInfo().serverProtocolVersion().getOriginalVersion(), keyExchange.salt(), keyExchange.shouldAuthenticate()
+            );
+            if (keyExchange.shouldAuthenticate()) {
+                final String clientHash = LegacyEncryption.serverHash(LEGACY_SERVER_ID, legacyKeyPair.getPublic(), secretKey);
+                Via.getManager().getProviders().get(SessionAuthenticationProvider.class).redirectSessionCheck(user, sessionKeys.authenticationDigest(), clientHash);
+            }
+
+            // Old clients enable encryption right after sending the key, the server only once the options have been applied
+            ConnectionCiphers.add(user.getChannel().pipeline(),
+                LegacyEncryption.cipher(Cipher.DECRYPT_MODE, secretKey), LegacyEncryption.cipher(Cipher.ENCRYPT_MODE, secretKey));
+            storables.setPendingCipherSwap(true);
+
+            wrapper.write(Types.BYTE_ARRAY_PRIMITIVE, keyPair.getPublic().getEncoded());
+            wrapper.write(Types.KEY_SIGNATURE_BYTES, sessionKeys.integrityDigest());
+        } catch (final GeneralSecurityException e) {
+            wrapper.cancel();
+            disconnect(user, "Invalid key exchange");
+        }
+    }
+
+    private static void disconnect(final UserConnection user, final String reason) {
+        final PacketWrapper disconnect = PacketWrapper.create(ClientboundLoginPackets.LOGIN_DISCONNECT, user);
+        disconnect.write(Types.COMPONENT, ComponentUtil.plainToJson(reason));
+        disconnect.sendFuture(Protocol26_4To26_3.class).addListener(future -> user.getChannel().close());
     }
 
     private static byte[] inflate(final byte[] data, final int dataLength) {
@@ -377,6 +517,7 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
     @Override
     public void register(final ViaProviders providers) {
         providers.register(ConnectionOptionsProvider.class, ConnectionOptionsProvider.NOOP);
+        providers.register(KeyExchangeProvider.class, KeyExchangeProvider.UNSUPPORTED);
     }
 
     @Override
