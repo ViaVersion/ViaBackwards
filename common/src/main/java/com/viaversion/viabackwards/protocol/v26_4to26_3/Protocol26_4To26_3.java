@@ -23,8 +23,6 @@ import com.viaversion.viabackwards.api.BackwardsProtocol;
 import com.viaversion.viabackwards.api.data.BackwardsMappingData;
 import com.viaversion.viabackwards.api.rewriters.BackwardsRegistryRewriter;
 import com.viaversion.viabackwards.api.rewriters.text.NBTComponentRewriter;
-import com.viaversion.viabackwards.protocol.v26_4to26_3.provider.ConnectionOptionsProvider;
-import com.viaversion.viabackwards.protocol.v26_4to26_3.provider.KeyExchangeProvider;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockItemPacketRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockPacketRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.ComponentRewriter26_4;
@@ -67,6 +65,8 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.crypto.SessionKeys26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundConfigurationPackets26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.provider.ConnectionOptionsProvider;
+import com.viaversion.viaversion.protocols.v26_3to26_4.provider.KeyExchangeProvider;
 import com.viaversion.viaversion.protocols.v26_3to26_4.provider.SessionAuthenticationProvider;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.CommandRewriter26_4;
 import com.viaversion.viaversion.rewriter.ParticleRewriter;
@@ -411,7 +411,7 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
                 final SessionKeys26_4 sessionKeys = SessionKeys26_4.create(
                     false, keyPair, username, serverKey, serverId, user.getProtocolInfo().serverProtocolVersion().getOriginalVersion(), salt, shouldAuthenticate
                 );
-                final KeyExchangeProvider.KeyExchange keyExchange = new KeyExchangeProvider.KeyExchange(user, sessionKeys, keyPair.getPublic(), shouldAuthenticate);
+                final KeyExchangeProvider.KeyExchange keyExchange = new KeyExchangeProvider.KeyExchange(Protocol26_4To26_3.class, user, sessionKeys, keyPair.getPublic(), shouldAuthenticate);
                 Via.getManager().getProviders().get(KeyExchangeProvider.class).handleKeyExchange(user, keyExchange);
                 return;
             }

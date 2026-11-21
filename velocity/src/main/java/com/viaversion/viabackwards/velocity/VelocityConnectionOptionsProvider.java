@@ -17,8 +17,8 @@
  */
 package com.viaversion.viabackwards.velocity;
 
-import com.viaversion.viabackwards.protocol.v26_4to26_3.provider.ConnectionOptionsProvider;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.protocols.v26_3to26_4.provider.ConnectionOptionsProvider;
 import io.netty.channel.ChannelHandler;
 import java.lang.reflect.Method;
 
