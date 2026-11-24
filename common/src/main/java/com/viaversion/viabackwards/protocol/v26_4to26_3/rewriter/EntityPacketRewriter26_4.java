@@ -26,6 +26,7 @@ import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
+import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 
@@ -33,6 +34,7 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
 
     private static final EntityDataTypes26_3 MAPPED_DATA_TYPES = VersionedTypes.V26_3.entityDataTypes;
     private static final int ENTITY_PATHS_SUBSCRIPTION_ID = 5;
+    private static final int CANCEL_USE_ITEM_ACTION = 6;
 
     public EntityPacketRewriter26_4(final Protocol26_4To26_3 protocol) {
         super(protocol, MAPPED_DATA_TYPES.optionalComponentType, MAPPED_DATA_TYPES.booleanType);
@@ -71,6 +73,11 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
             wrapper.passthrough(Types.VAR_INT); // Gamemode
             wrapper.passthrough(Types.OPTIONAL_VAR_INT); // Previous gamemode
             wrapper.write(Types.BOOLEAN, false); // Debug
+        });
+
+        protocol.registerServerbound(ServerboundPackets26_3.PLAYER_ACTION, wrapper -> {
+            final int action = wrapper.read(Types.VAR_INT);
+            wrapper.write(Types.VAR_INT, action >= CANCEL_USE_ITEM_ACTION ? action + 1 : action);
         });
 
         protocol.registerClientbound(ClientboundPackets26_4.MOVE_ENTITY_POS, this::handleVecDelta);

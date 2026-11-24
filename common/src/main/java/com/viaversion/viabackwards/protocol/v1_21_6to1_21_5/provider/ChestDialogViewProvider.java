@@ -274,7 +274,7 @@ public class ChestDialogViewProvider implements DialogViewProvider {
             });
         }
         if (!itemWidget.showTooltip()) {
-            item.dataContainer().set(StructuredDataKey.TOOLTIP_DISPLAY, new TooltipDisplay(true, IntSortedSets.EMPTY_SET));
+            item.dataContainer().set(StructuredDataKey.TOOLTIP_DISPLAY1_21_5, new TooltipDisplay(true, IntSortedSets.EMPTY_SET));
         }
         // If we were to parse item components from NBT for chat items they would be parsed here and stored into the data container.
         // In VV, chat items are rewritten manually at the time being and therefore no conversion code exists.
