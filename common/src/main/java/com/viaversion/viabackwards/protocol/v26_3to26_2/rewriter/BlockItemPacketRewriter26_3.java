@@ -467,7 +467,7 @@ public final class BlockItemPacketRewriter26_3 extends BackwardsStructuredItemRe
         final CompoundTag legacyMapName = legacyMapNames.get(item.identifier());
         if (legacyMapName != null) {
             final CompoundTag customTag = dataContainer.get(StructuredDataKey.CUSTOM_DATA);
-            if (customTag.remove(nbtTagName("added_custom_name")) != null) {
+            if (customTag != null && customTag.remove(nbtTagName("added_custom_name")) != null) {
                 dataContainer.remove(StructuredDataKey.CUSTOM_NAME);
             }
             if (!dataContainer.has(StructuredDataKey.ITEM_NAME)) {
@@ -476,7 +476,7 @@ public final class BlockItemPacketRewriter26_3 extends BackwardsStructuredItemRe
             }
         } else if (item.identifier() == abandonedCampMapId) {
             final CompoundTag customTag = dataContainer.get(StructuredDataKey.CUSTOM_DATA);
-            if (customTag.contains(nbtTagName("added_custom_name")) && dataContainer.get(StructuredDataKey.ITEM_NAME) instanceof CompoundTag itemName) {
+            if (customTag != null && customTag.contains(nbtTagName("added_custom_name")) && dataContainer.get(StructuredDataKey.ITEM_NAME) instanceof CompoundTag itemName) {
                 final String key = itemName.getString("translate");
                 if (key != null && key.startsWith("filled_map.")) {
                     final String englishName = TranslatableMappings.translatablesFor(protocol).get(key);
