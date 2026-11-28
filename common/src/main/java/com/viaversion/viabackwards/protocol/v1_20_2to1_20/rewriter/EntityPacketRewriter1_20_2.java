@@ -142,7 +142,7 @@ public final class EntityPacketRewriter1_20_2 extends EntityRewriter<Clientbound
                     wrapper.write(Types.BOOLEAN, reducedDebugInfo);
                     wrapper.write(Types.BOOLEAN, showRespawnScreen);
 
-                    worldDataTrackerHandlerByKey().handle(wrapper);
+                    trackWorldDataByKey(wrapper.user(), dimensionType, world);
 
                     wrapper.send(Protocol1_20_2To1_20.class);
                     wrapper.cancel();

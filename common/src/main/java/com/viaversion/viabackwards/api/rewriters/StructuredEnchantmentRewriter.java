@@ -22,7 +22,6 @@ import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.ListTag;
 import com.viaversion.nbt.tag.NumberTag;
 import com.viaversion.nbt.tag.Tag;
-import com.viaversion.viabackwards.api.data.BackwardsMappingData;
 import com.viaversion.viabackwards.utils.ChatUtil;
 import com.viaversion.viaversion.api.data.Mappings;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
@@ -32,6 +31,7 @@ import com.viaversion.viaversion.api.minecraft.item.data.Enchantments;
 import com.viaversion.viaversion.libs.fastutil.ints.Int2IntMap;
 import com.viaversion.viaversion.libs.fastutil.objects.ObjectIterator;
 import com.viaversion.viaversion.rewriter.IdRewriteFunction;
+import com.viaversion.viaversion.rewriter.StructuredItemRewriter;
 import com.viaversion.viaversion.util.ComponentUtil;
 import com.viaversion.viaversion.util.Limit;
 import java.util.ArrayList;
@@ -43,23 +43,24 @@ import static com.viaversion.viabackwards.api.rewriters.EnchantmentRewriter.ENCH
 public class StructuredEnchantmentRewriter {
 
     protected final BackwardsStructuredItemRewriter<?, ?, ?> itemRewriter;
+    private final IdRewriteFunction idRewriteFunction;
+    private final DescriptionSupplier descriptionSupplier;
     private boolean rewriteIds = true;
 
     public StructuredEnchantmentRewriter(final BackwardsStructuredItemRewriter<?, ?, ?> itemRewriter) {
         this.itemRewriter = itemRewriter;
+        this.idRewriteFunction = id -> {
+            final Mappings mappings = itemRewriter.protocol().getMappingData().getEnchantmentMappings();
+            return mappings.getNewId(id);
+        };
+        this.descriptionSupplier = (id, level) -> {
+            final String remappedName = itemRewriter.protocol().getMappingData().mappedEnchantmentName(id);
+            return ComponentUtil.jsonStringToTag(ChatUtil.legacyToJsonString("§7" + remappedName, ENCHANTMENT_LEVEL_TRANSLATION.formatted(level), true));
+        };
     }
 
     public void handleToClient(final Item item) {
         final StructuredDataContainer data = item.dataContainer();
-        final BackwardsMappingData mappingData = itemRewriter.protocol().getMappingData();
-        final IdRewriteFunction idRewriteFunction = id -> {
-            final Mappings mappings = mappingData.getEnchantmentMappings();
-            return mappings.getNewId(id);
-        };
-        final DescriptionSupplier descriptionSupplier = (id, level) -> {
-            final String remappedName = mappingData.mappedEnchantmentName(id);
-            return ComponentUtil.jsonStringToTag(ChatUtil.legacyToJsonString("§7" + remappedName, ENCHANTMENT_LEVEL_TRANSLATION.formatted(level), true));
-        };
         rewriteEnchantmentsToClient(data, StructuredDataKey.ENCHANTMENTS1_20_5, idRewriteFunction, descriptionSupplier, false);
         rewriteEnchantmentsToClient(data, StructuredDataKey.STORED_ENCHANTMENTS1_20_5, idRewriteFunction, descriptionSupplier, true);
     }
@@ -70,6 +71,9 @@ public class StructuredEnchantmentRewriter {
         if (customData != null) {
             rewriteEnchantmentsToServer(data, customData, StructuredDataKey.ENCHANTMENTS1_20_5);
             rewriteEnchantmentsToServer(data, customData, StructuredDataKey.STORED_ENCHANTMENTS1_20_5);
+            if (customData.size() == 1 && customData.contains(StructuredItemRewriter.MARKER_KEY)) {
+                data.remove(StructuredDataKey.CUSTOM_DATA);
+            }
         }
     }
 
@@ -159,6 +163,7 @@ public class StructuredEnchantmentRewriter {
         CompoundTag tag = data.get(StructuredDataKey.CUSTOM_DATA);
         if (tag == null) {
             tag = new CompoundTag();
+            tag.putBoolean(StructuredItemRewriter.MARKER_KEY, true);
             data.set(StructuredDataKey.CUSTOM_DATA, tag);
         }
         return tag;

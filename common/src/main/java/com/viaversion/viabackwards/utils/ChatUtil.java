@@ -29,9 +29,6 @@ import com.viaversion.viaversion.libs.mcstructs.text.stringformat.handling.Deser
 import com.viaversion.viaversion.libs.mcstructs.text.utils.TextUtils;
 import com.viaversion.viaversion.util.SerializerVersion;
 import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -97,66 +94,49 @@ public final class ChatUtil {
         return SerializerVersion.V1_12.toString(component);
     }
 
-    private static class ChatFormattingState {
-        private final Set<Character> formatting;
+    private static final class ChatFormattingState {
+        private static final char[] FORMATTING_CODES = {'l', 'm', 'n', 'o'};
         private final char defaultColor;
         private char color;
+        private int formatting; // Bitmask of FORMATTING_CODES indexes
 
         private ChatFormattingState(char defaultColor) {
-            this(new HashSet<>(), defaultColor, defaultColor);
-        }
-
-        public ChatFormattingState(Set<Character> formatting, char defaultColor, char color) {
-            this.formatting = formatting;
             this.defaultColor = defaultColor;
-            this.color = color;
+            this.color = defaultColor;
         }
 
         private void setColor(char newColor) {
-            formatting.clear();
+            formatting = 0;
             color = newColor;
         }
 
-        public ChatFormattingState copy() {
-            return new ChatFormattingState(new HashSet<>(formatting), defaultColor, color);
+        private void set(ChatFormattingState other) {
+            color = other.color;
+            formatting = other.formatting;
         }
 
-        public void appendTo(StringBuilder builder) {
+        private boolean sameAs(ChatFormattingState other) {
+            return color == other.color && formatting == other.formatting;
+        }
+
+        private void appendTo(StringBuilder builder) {
             builder.append('§').append(color);
-            for (Character formatCharacter : formatting) {
-                builder.append('§').append(formatCharacter);
+            for (int i = 0; i < FORMATTING_CODES.length; i++) {
+                if ((formatting & (1 << i)) != 0) {
+                    builder.append('§').append(FORMATTING_CODES[i]);
+                }
             }
         }
 
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
+        private void processNextControlChar(char controlChar) {
+            switch (controlChar) {
+                case 'r' -> setColor(defaultColor);
+                case 'l' -> formatting |= 1;
+                case 'm' -> formatting |= 1 << 1;
+                case 'n' -> formatting |= 1 << 2;
+                case 'o' -> formatting |= 1 << 3;
+                default -> setColor(controlChar);
             }
-            if (o == null || getClass() != o.getClass()) {
-                return false;
-            }
-            ChatFormattingState that = (ChatFormattingState) o;
-            return defaultColor == that.defaultColor
-                && color == that.color
-                && Objects.equals(formatting, that.formatting);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(formatting, defaultColor, color);
-        }
-
-        public void processNextControlChar(char controlChar) {
-            if (controlChar == 'r') {
-                setColor(defaultColor);
-                return;
-            }
-            if (controlChar == 'l' || controlChar == 'm' || controlChar == 'n' || controlChar == 'o') {
-                formatting.add(controlChar);
-                return;
-            }
-            setColor(controlChar);
         }
     }
 
@@ -185,9 +165,9 @@ public final class ChatUtil {
         for (int i = 0; i < legacy.length(); i++) {
             char current = legacy.charAt(i);
             if (current != '§' || i == legacy.length() - 1) {
-                if (!lastState.equals(builderState)) {
+                if (!lastState.sameAs(builderState)) {
                     lastState.appendTo(builder);
-                    builderState = lastState.copy();
+                    builderState.set(lastState);
                 }
                 builder.append(current);
                 continue;
@@ -195,7 +175,7 @@ public final class ChatUtil {
             current = legacy.charAt(++i);
             lastState.processNextControlChar(current);
         }
-        if (isPrefix && !lastState.equals(builderState)) {
+        if (isPrefix && !lastState.sameAs(builderState)) {
             lastState.appendTo(builder);
         }
         return builder.toString();

@@ -32,7 +32,11 @@ public class LoggerWrapper extends Logger {
     }
 
     public void log(LogRecord record) {
-        this.log(record.getLevel(), record.getMessage());
+        if (record.getThrown() != null) {
+            this.log(record.getLevel(), record.getMessage(), record.getThrown());
+        } else {
+            this.log(record.getLevel(), record.getMessage());
+        }
     }
 
     public void log(Level level, String msg) {

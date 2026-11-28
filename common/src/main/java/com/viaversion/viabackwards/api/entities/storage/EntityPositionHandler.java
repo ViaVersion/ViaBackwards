@@ -76,7 +76,7 @@ public class EntityPositionHandler {
     public EntityPositionStorage getStorage(UserConnection user, int entityId) {
         final TrackedEntity entity = entityRewriter.tracker(user).entity(entityId);
         EntityPositionStorage entityStorage;
-        if (entity == null || (entityStorage = entity.get(EntityPositionStorage.class)) == null) {
+        if (entity == null || (entityStorage = entity.get(storageClass)) == null) {
             entityRewriter.protocol().getLogger().warning("Untracked entity with id " + entityId + " in " + storageClass.getSimpleName());
             return null;
         }

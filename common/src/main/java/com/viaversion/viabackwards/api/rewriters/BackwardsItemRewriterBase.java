@@ -34,10 +34,12 @@ public abstract class BackwardsItemRewriterBase<C extends ClientboundPacketType,
     T extends BackwardsProtocol<C, ?, ?, S>> extends ItemRewriter<C, S, T> {
 
     protected final boolean jsonNameFormat;
+    private final String nbtTagName;
 
     protected BackwardsItemRewriterBase(T protocol, Type<Item> itemType, Type<Item[]> itemArrayType, Type<Item> mappedItemType, Type<Item[]> mappedItemArrayType, boolean jsonFormat) {
         super(protocol, itemType, itemArrayType, mappedItemType, mappedItemArrayType);
         this.jsonNameFormat = jsonFormat;
+        this.nbtTagName = "VB|" + protocol.getClass().getSimpleName();
     }
 
     protected BackwardsItemRewriterBase(T protocol, Type<Item> itemType, Type<Item[]> itemArrayType, boolean jsonNameFormat) {
@@ -106,6 +108,6 @@ public abstract class BackwardsItemRewriterBase<C extends ClientboundPacketType,
 
     @Override
     public String nbtTagName() {
-        return "VB|" + protocol.getClass().getSimpleName();
+        return nbtTagName;
     }
 }

@@ -102,7 +102,7 @@ public final class Protocol1_21_9To1_21_7 extends BackwardsProtocol<ClientboundP
             }
 
             particleRewriter.passthroughParticle(wrapper); // Explosion particle
-            soundRewriter.soundHolderHandler().handle(wrapper);
+            soundRewriter.handleSoundHolder(wrapper);
 
             final int blockParticles = wrapper.read(Types.VAR_INT);
             for (int i = 0; i < blockParticles; i++) {
