@@ -86,7 +86,7 @@ public final class EntityPacketRewriter1_21_6 extends EntityRewriter<Clientbound
     protected void registerRewrites() {
         final EntityDataTypes1_21_5 entityDataTypes = VersionedTypes.V1_21_5.entityDataTypes;
         dataTypeMapper().register();
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             entityDataTypes.itemType,
             entityDataTypes.blockStateType,
             entityDataTypes.optionalBlockStateType,

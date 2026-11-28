@@ -158,28 +158,21 @@ public final class EntityPacketRewriter1_20_2 extends EntityRewriter<Clientbound
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_20_2.RESPAWN, new PacketHandlers() {
-            @Override
-            public void register() {
-                handler(wrapper -> {
-                    wrapper.passthrough(Types.STRING); // Dimension type
-                    wrapper.passthrough(Types.STRING); // World
-                    wrapper.passthrough(Types.LONG); // Seed
-                    wrapper.write(Types.UNSIGNED_BYTE, wrapper.read(Types.BYTE).shortValue()); // Gamemode
-                    wrapper.passthrough(Types.BYTE); // Previous gamemode
-                    wrapper.passthrough(Types.BOOLEAN); // Debug
-                    wrapper.passthrough(Types.BOOLEAN); // Flat
+        registerRespawn1_19(ClientboundPackets1_20_2.RESPAWN);
+        protocol.appendClientbound(ClientboundPackets1_20_2.RESPAWN, wrapper -> {
+            wrapper.passthrough(Types.LONG); // Seed
+            wrapper.write(Types.UNSIGNED_BYTE, wrapper.read(Types.BYTE).shortValue()); // Gamemode
+            wrapper.passthrough(Types.BYTE); // Previous gamemode
+            wrapper.passthrough(Types.BOOLEAN); // Debug
+            wrapper.passthrough(Types.BOOLEAN); // Flat
 
-                    final GlobalBlockPosition lastDeathPosition = wrapper.read(Types.OPTIONAL_GLOBAL_POSITION);
-                    final int portalCooldown = wrapper.read(Types.VAR_INT);
+            final GlobalBlockPosition lastDeathPosition = wrapper.read(Types.OPTIONAL_GLOBAL_POSITION);
+            final int portalCooldown = wrapper.read(Types.VAR_INT);
 
-                    wrapper.passthrough(Types.BYTE); // Data to keep
+            wrapper.passthrough(Types.BYTE); // Data to keep
 
-                    wrapper.write(Types.OPTIONAL_GLOBAL_POSITION, lastDeathPosition);
-                    wrapper.write(Types.VAR_INT, portalCooldown);
-                });
-                handler(worldDataTrackerHandlerByKey()); // Tracks world height and name for chunk data and entity (un)tracking
-            }
+            wrapper.write(Types.OPTIONAL_GLOBAL_POSITION, lastDeathPosition);
+            wrapper.write(Types.VAR_INT, portalCooldown);
         });
 
         protocol.registerClientbound(ClientboundPackets1_20_2.UPDATE_MOB_EFFECT, wrapper -> {

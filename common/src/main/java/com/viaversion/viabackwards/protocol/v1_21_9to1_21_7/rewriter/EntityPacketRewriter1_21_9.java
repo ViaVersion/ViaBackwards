@@ -348,7 +348,7 @@ public final class EntityPacketRewriter1_21_9 extends EntityRewriter<Clientbound
             .removed(VersionedTypes.V1_21_9.entityDataTypes.mannequinProfileType)
             .register();
 
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             entityDataTypes.itemType,
             entityDataTypes.blockStateType,
             entityDataTypes.optionalBlockStateType,

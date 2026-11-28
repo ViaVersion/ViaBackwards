@@ -48,7 +48,7 @@ final class EntityPacketRewriter99_1 extends EntityRewriter<ClientboundPacket26_
             .skip(MAPPED_DATA_TYPES.pigSoundVariant) // if neither removed nor added, but the value type has to be changed separately
             .register();*/
 
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             MAPPED_DATA_TYPES.itemType,
             MAPPED_DATA_TYPES.blockStateType,
             MAPPED_DATA_TYPES.optionalBlockStateType,

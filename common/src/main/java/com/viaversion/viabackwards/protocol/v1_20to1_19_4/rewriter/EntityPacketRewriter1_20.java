@@ -27,7 +27,6 @@ import com.viaversion.viaversion.api.minecraft.Quaternion;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_19_4;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
-import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.Types1_19_4;
 import com.viaversion.viaversion.api.type.types.version.Types1_20;
@@ -49,72 +48,52 @@ public final class EntityPacketRewriter1_20 extends EntityRewriter<ClientboundPa
     public void registerPackets() {
         registerSetEntityData(ClientboundPackets1_19_4.SET_ENTITY_DATA, Types1_20.ENTITY_DATA_LIST, Types1_19_4.ENTITY_DATA_LIST);
 
-        protocol.registerClientbound(ClientboundPackets1_19_4.LOGIN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.INT); // Entity id
-                map(Types.BOOLEAN); // Hardcore
-                map(Types.BYTE); // Gamemode
-                map(Types.BYTE); // Previous Gamemode
-                map(Types.STRING_ARRAY); // World List
-                map(Types.NAMED_COMPOUND_TAG); // Dimension registry
-                map(Types.STRING); // Dimension key
-                map(Types.STRING); // World
-                map(Types.LONG); // Seed
-                map(Types.VAR_INT); // Max players
-                map(Types.VAR_INT); // Chunk radius
-                map(Types.VAR_INT); // Simulation distance
-                map(Types.BOOLEAN); // Reduced debug info
-                map(Types.BOOLEAN); // Show death screen
-                map(Types.BOOLEAN); // Debug
-                map(Types.BOOLEAN); // Flat
-                map(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
-                read(Types.VAR_INT); // Portal cooldown
+        registerLogin1_19(ClientboundPackets1_19_4.LOGIN);
+        protocol.appendClientbound(ClientboundPackets1_19_4.LOGIN, wrapper -> {
+            wrapper.passthrough(Types.LONG); // Seed
+            wrapper.passthrough(Types.VAR_INT); // Max players
+            wrapper.passthrough(Types.VAR_INT); // Chunk radius
+            wrapper.passthrough(Types.VAR_INT); // Simulation distance
+            wrapper.passthrough(Types.BOOLEAN); // Reduced debug info
+            wrapper.passthrough(Types.BOOLEAN); // Show death screen
+            wrapper.passthrough(Types.BOOLEAN); // Debug
+            wrapper.passthrough(Types.BOOLEAN); // Flat
+            wrapper.passthrough(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
+            wrapper.read(Types.VAR_INT); // Portal cooldown
 
-                handler(dimensionDataHandler()); // Caches dimensions to access data like height later
-                handler(biomeSizeTracker()); // Tracks the amount of biomes sent for chunk data
-                handler(worldDataTrackerHandlerByKey()); // Tracks world height and name for chunk data and entity (un)tracking
-                handler(wrapper -> {
-                    final CompoundTag registry = wrapper.get(Types.NAMED_COMPOUND_TAG, 0);
+            final CompoundTag registry = wrapper.get(Types.NAMED_COMPOUND_TAG, 0);
 
-                    final ListTag<CompoundTag> values;
-                    // A 1.20 server can't send this element, and the 1.20 client still works, if the element is missing
-                    // on a 1.19.4 client there is an exception, so in case the 1.20 server doesn't send the element we put in an original 1.20 element
-                    CompoundTag trimPatternTag = registry.getCompoundTag("minecraft:trim_pattern");
-                    if (trimPatternTag != null || (trimPatternTag = registry.getCompoundTag("trim_pattern")) != null) {
-                        values = trimPatternTag.getListTag("value", CompoundTag.class);
-                    } else {
-                        final CompoundTag trimPatternRegistry = Protocol1_20To1_19_4.MAPPINGS.getTrimPatternRegistry().copy();
-                        registry.put("minecraft:trim_pattern", trimPatternRegistry);
-                        values = trimPatternRegistry.getListTag("value", CompoundTag.class);
-                    }
+            final ListTag<CompoundTag> values;
+            // A 1.20 server can't send this element, and the 1.20 client still works, if the element is missing
+            // on a 1.19.4 client there is an exception, so in case the 1.20 server doesn't send the element we put in an original 1.20 element
+            CompoundTag trimPatternTag = registry.getCompoundTag("minecraft:trim_pattern");
+            if (trimPatternTag != null || (trimPatternTag = registry.getCompoundTag("trim_pattern")) != null) {
+                values = trimPatternTag.getListTag("value", CompoundTag.class);
+            } else {
+                final CompoundTag trimPatternRegistry = Protocol1_20To1_19_4.MAPPINGS.getTrimPatternRegistry().copy();
+                registry.put("minecraft:trim_pattern", trimPatternRegistry);
+                values = trimPatternRegistry.getListTag("value", CompoundTag.class);
+            }
 
-                    for (final CompoundTag entry : values) {
-                        final CompoundTag element = entry.getCompoundTag("element");
-                        final StringTag templateItem = element.getStringTag("template_item");
-                        if (newTrimPatterns.contains(Key.stripMinecraftNamespace(templateItem.getValue()))) {
-                            templateItem.setValue("minecraft:spire_armor_trim_smithing_template");
-                        }
-                    }
-                });
+            for (final CompoundTag entry : values) {
+                final CompoundTag element = entry.getCompoundTag("element");
+                final StringTag templateItem = element.getStringTag("template_item");
+                if (newTrimPatterns.contains(Key.stripMinecraftNamespace(templateItem.getValue()))) {
+                    templateItem.setValue("minecraft:spire_armor_trim_smithing_template");
+                }
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_19_4.RESPAWN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.STRING); // Dimension
-                map(Types.STRING); // World
-                map(Types.LONG); // Seed
-                map(Types.UNSIGNED_BYTE); // Gamemode
-                map(Types.BYTE); // Previous gamemode
-                map(Types.BOOLEAN); // Debug
-                map(Types.BOOLEAN); // Flat
-                map(Types.BYTE); // Data to keep
-                map(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
-                read(Types.VAR_INT); // Portal cooldown
-                handler(worldDataTrackerHandlerByKey()); // Tracks world height and name for chunk data and entity (un)tracking
-            }
+        registerRespawn1_19(ClientboundPackets1_19_4.RESPAWN);
+        protocol.appendClientbound(ClientboundPackets1_19_4.RESPAWN, wrapper -> {
+            wrapper.passthrough(Types.LONG); // Seed
+            wrapper.passthrough(Types.UNSIGNED_BYTE); // Gamemode
+            wrapper.passthrough(Types.BYTE); // Previous gamemode
+            wrapper.passthrough(Types.BOOLEAN); // Debug
+            wrapper.passthrough(Types.BOOLEAN); // Flat
+            wrapper.passthrough(Types.BYTE); // Data to keep
+            wrapper.passthrough(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
+            wrapper.read(Types.VAR_INT); // Portal cooldown
         });
     }
 

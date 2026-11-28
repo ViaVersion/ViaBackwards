@@ -24,8 +24,6 @@ import com.viaversion.viabackwards.api.entities.storage.EntityReplacement;
 import com.viaversion.viabackwards.api.entities.storage.WrappedEntityData;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.entity.TrackedEntity;
-import com.viaversion.viaversion.api.minecraft.ClientWorld;
-import com.viaversion.viaversion.api.minecraft.Particle;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityDataType;
@@ -197,40 +195,6 @@ public abstract class EntityRewriterBase<C extends ClientboundPacketType, T exte
         });
     }
 
-    public void registerEntityDataTypeHandler1_20_3(
-        @Nullable EntityDataType itemType,
-        @Nullable EntityDataType blockStateType,
-        @Nullable EntityDataType optionalBlockStateType,
-        @Nullable EntityDataType particleType,
-        @Nullable EntityDataType particlesType,
-        @Nullable EntityDataType componentType,
-        @Nullable EntityDataType optionalComponentType
-    ) {
-        filter().handler((event, data) -> {
-            EntityDataType type = data.dataType();
-            if (type == itemType) {
-                data.setValue(protocol.getItemRewriter().handleItemToClient(event.user(), data.value()));
-            } else if (type == blockStateType) {
-                int value = data.value();
-                data.setValue(protocol.getMappingData().getNewBlockStateId(value));
-            } else if (type == optionalBlockStateType) {
-                int value = data.value();
-                if (value != 0) {
-                    data.setValue(protocol.getMappingData().getNewBlockStateId(value));
-                }
-            } else if (type == particleType) {
-                protocol.getParticleRewriter().rewriteParticle(event.user(), data.value());
-            } else if (type == particlesType) {
-                Particle[] particles = data.value();
-                for (final Particle particle : particles) {
-                    protocol.getParticleRewriter().rewriteParticle(event.user(), particle);
-                }
-            } else if (type == optionalComponentType || type == componentType) {
-                protocol.getComponentRewriter().processTag(event.user(), data.value());
-            }
-        });
-    }
-
     // ------------------ Legacy methods
 
     // ONLY TRACKS, DOESN'T REWRITE IDS
@@ -249,12 +213,6 @@ public abstract class EntityRewriterBase<C extends ClientboundPacketType, T exte
     }
 
     protected PacketHandler getDimensionHandler(int index) {
-        return wrapper -> {
-            ClientWorld clientWorld = wrapper.user().storables(this.protocol).clientWorld();
-            int dimensionId = wrapper.get(Types.INT, index);
-            if (clientWorld.setEnvironment(dimensionId)) {
-                tracker(wrapper.user()).clearEntities();
-            }
-        };
+        return clientWorldTrackerHandler(index, true);
     }
 }

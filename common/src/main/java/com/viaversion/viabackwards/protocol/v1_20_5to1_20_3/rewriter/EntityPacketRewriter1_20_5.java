@@ -442,7 +442,7 @@ public final class EntityPacketRewriter1_20_5 extends EntityRewriter<Clientbound
             data.setDataType(Types1_20_3.ENTITY_DATA_TYPES.byId(id));
         });
 
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             Types1_20_3.ENTITY_DATA_TYPES.itemType,
             Types1_20_3.ENTITY_DATA_TYPES.blockStateType,
             Types1_20_3.ENTITY_DATA_TYPES.optionalBlockStateType,

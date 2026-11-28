@@ -39,7 +39,6 @@ import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_21_2;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
-import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.protocols.v1_20_3to1_20_5.packet.ServerboundPackets1_20_5;
@@ -135,31 +134,13 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
             wrapper.write(Types.REGISTRY_ENTRY_ARRAY, protocol.getRegistryDataRewriter().handle(wrapper.user(), registryKey, entries));
         });
 
-        protocol.replaceClientbound(ClientboundPackets1_21_2.LOGIN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.INT); // Entity id
-                map(Types.BOOLEAN); // Hardcore
-                map(Types.STRING_ARRAY); // World List
-                map(Types.VAR_INT); // Max players
-                map(Types.VAR_INT); // View distance
-                map(Types.VAR_INT); // Simulation distance
-                map(Types.BOOLEAN); // Reduced debug info
-                map(Types.BOOLEAN); // Show death screen
-                map(Types.BOOLEAN); // Limited crafting
-                map(Types.VAR_INT); // Dimension key
-                map(Types.STRING); // World
-                map(Types.LONG); // Seed
-                map(Types.BYTE); // Gamemode
-                map(Types.BYTE); // Previous gamemode
-                map(Types.BOOLEAN); // Debug
-                map(Types.BOOLEAN); // Flat
-                map(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
-                map(Types.VAR_INT); // Portal cooldown
-                handler(worldDataTrackerHandlerByKey1_20_5(3));
-                handler(playerTrackerHandler());
-                read(Types.VAR_INT); // Sea level
-            }
+        protocol.appendClientbound(ClientboundPackets1_21_2.LOGIN, wrapper -> {
+            wrapper.passthrough(Types.BYTE); // Previous gamemode
+            wrapper.passthrough(Types.BOOLEAN); // Debug
+            wrapper.passthrough(Types.BOOLEAN); // Flat
+            wrapper.passthrough(Types.OPTIONAL_GLOBAL_POSITION); // Last death location
+            wrapper.passthrough(Types.VAR_INT); // Portal cooldown
+            wrapper.read(Types.VAR_INT); // Sea level
         });
 
         protocol.replaceClientbound(ClientboundPackets1_21_2.RESPAWN, wrapper -> {
@@ -669,7 +650,7 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
     @Override
     protected void registerRewrites() {
         dataTypeMapper().register();
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             VersionedTypes.V1_21.entityDataTypes.itemType,
             VersionedTypes.V1_21.entityDataTypes.blockStateType,
             VersionedTypes.V1_21.entityDataTypes.optionalBlockStateType,

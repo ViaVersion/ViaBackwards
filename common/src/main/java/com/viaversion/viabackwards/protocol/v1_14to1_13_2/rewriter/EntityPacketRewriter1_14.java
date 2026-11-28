@@ -208,46 +208,26 @@ public class EntityPacketRewriter1_14 extends LegacyEntityRewriter<ClientboundPa
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_14.ADD_MOB, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Entity UUID
-                map(Types.VAR_INT); // 2 - Entity Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Yaw
-                map(Types.BYTE); // 7 - Pitch
-                map(Types.BYTE); // 8 - Head Pitch
-                map(Types.SHORT); // 9 - Velocity X
-                map(Types.SHORT); // 10 - Velocity Y
-                map(Types.SHORT); // 11 - Velocity Z
-                map(Types1_14.ENTITY_DATA_LIST, Types1_13_2.ENTITY_DATA_LIST); // 12 - Entity data
+        registerLegacyAddMob(ClientboundPackets1_14.ADD_MOB, Types1_14.ENTITY_DATA_LIST, Types1_13_2.ENTITY_DATA_LIST);
+        protocol.appendClientbound(ClientboundPackets1_14.ADD_MOB, wrapper -> {
+            int type = wrapper.get(Types.VAR_INT, 1);
+            EntityType entityType = EntityTypes1_14.getTypeFromId(type);
+            trackAndCacheEntityPosition(wrapper, entityType);
 
-                handler(wrapper -> {
-                    int type = wrapper.get(Types.VAR_INT, 1);
-                    EntityType entityType = EntityTypes1_14.getTypeFromId(type);
-                    trackAndCacheEntityPosition(wrapper, entityType);
-
-                    int oldId = newEntityId(type);
-                    if (oldId == -1) {
-                        EntityReplacement entityReplacement = entityDataForType(entityType);
-                        if (entityReplacement == null) {
-                            protocol.getLogger().warning("Could not find entity type mapping " + type + "/" + entityType);
-                            wrapper.cancel();
-                        } else {
-                            wrapper.set(Types.VAR_INT, 1, entityReplacement.replacementId());
-                        }
-                    } else {
-                        wrapper.set(Types.VAR_INT, 1, oldId);
-                    }
-                });
-
-                // Handle entity type & data
-                handler(getMobSpawnRewriter1_11(Types1_13_2.ENTITY_DATA_LIST));
+            int oldId = newEntityId(type);
+            if (oldId == -1) {
+                EntityReplacement entityReplacement = entityDataForType(entityType);
+                if (entityReplacement == null) {
+                    protocol.getLogger().warning("Could not find entity type mapping " + type + "/" + entityType);
+                    wrapper.cancel();
+                } else {
+                    wrapper.set(Types.VAR_INT, 1, entityReplacement.replacementId());
+                }
+            } else {
+                wrapper.set(Types.VAR_INT, 1, oldId);
             }
         });
+        protocol.appendClientbound(ClientboundPackets1_14.ADD_MOB, getMobSpawnRewriter1_11(Types1_13_2.ENTITY_DATA_LIST));
 
         protocol.registerClientbound(ClientboundPackets1_14.ADD_EXPERIENCE_ORB, new PacketHandlers() {
             @Override
@@ -286,22 +266,9 @@ public class EntityPacketRewriter1_14 extends LegacyEntityRewriter<ClientboundPa
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_14.ADD_PLAYER, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Player UUID
-                map(Types.DOUBLE); // 2 - X
-                map(Types.DOUBLE); // 3 - Y
-                map(Types.DOUBLE); // 4 - Z
-                map(Types.BYTE); // 5 - Yaw
-                map(Types.BYTE); // 6 - Pitch
-                map(Types1_14.ENTITY_DATA_LIST, Types1_13_2.ENTITY_DATA_LIST); // 7 - Entity data
-
-                handler(getTrackerAndDataHandler(Types1_13_2.ENTITY_DATA_LIST, EntityTypes1_14.PLAYER));
-                handler(wrapper -> positionHandler.cacheEntityPosition(wrapper, true, false));
-            }
-        });
+        registerLegacyAddPlayer(ClientboundPackets1_14.ADD_PLAYER, Types1_14.ENTITY_DATA_LIST, Types1_13_2.ENTITY_DATA_LIST);
+        protocol.appendClientbound(ClientboundPackets1_14.ADD_PLAYER, trackerAndRewriterHandler(Types1_13_2.ENTITY_DATA_LIST, EntityTypes1_14.PLAYER));
+        protocol.appendClientbound(ClientboundPackets1_14.ADD_PLAYER, wrapper -> positionHandler.cacheEntityPosition(wrapper, true, false));
 
         registerSetEntityData(ClientboundPackets1_14.SET_ENTITY_DATA, Types1_14.ENTITY_DATA_LIST, Types1_13_2.ENTITY_DATA_LIST);
 

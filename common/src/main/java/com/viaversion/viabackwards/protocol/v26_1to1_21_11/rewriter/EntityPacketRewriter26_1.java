@@ -99,7 +99,7 @@ public final class EntityPacketRewriter26_1 extends EntityRewriter<ClientboundPa
             .removed(entityDataTypes.pigSoundVariant)
             .removed(entityDataTypes.chickenSoundVariant)
             .register();
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             mappedEntityDataTypes.itemType,
             mappedEntityDataTypes.blockStateType,
             mappedEntityDataTypes.optionalBlockStateType,

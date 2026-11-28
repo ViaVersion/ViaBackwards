@@ -22,6 +22,7 @@ import com.viaversion.viabackwards.protocol.v1_21_4to1_21_2.Protocol1_21_4To1_21
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_21_4;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.protocol.remapper.PacketHandler;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.protocols.v1_21_2to1_21_4.packet.ServerboundPackets1_21_4;
@@ -37,33 +38,12 @@ public final class EntityPacketRewriter1_21_4 extends EntityRewriter<Clientbound
 
     @Override
     public void registerPackets() {
-        protocol.replaceClientbound(ClientboundPackets1_21_2.LOGIN, wrapper -> {
-            final int entityId = wrapper.passthrough(Types.INT); // Entity id
-            wrapper.passthrough(Types.BOOLEAN); // Hardcore
-            wrapper.passthrough(Types.STRING_ARRAY); // World List
-            wrapper.passthrough(Types.VAR_INT); // Max players
-            wrapper.passthrough(Types.VAR_INT); // View distance
-            wrapper.passthrough(Types.VAR_INT); // Simulation distance
-            wrapper.passthrough(Types.BOOLEAN); // Reduced debug info
-            wrapper.passthrough(Types.BOOLEAN); // Show death screen
-            wrapper.passthrough(Types.BOOLEAN); // Limited crafting
-            final int dimensionId = wrapper.passthrough(Types.VAR_INT);
-            final String world = wrapper.passthrough(Types.STRING);
-            trackWorldDataByKey1_20_5(wrapper.user(), dimensionId, world);
-            trackPlayer(wrapper.user(), entityId);
-
+        final PacketHandler playerLoadedHandler = wrapper -> {
             final PacketWrapper playerLoadedPacket = wrapper.create(ServerboundPackets1_21_4.PLAYER_LOADED);
             playerLoadedPacket.scheduleSendToServer(Protocol1_21_4To1_21_2.class);
-        });
-
-        protocol.replaceClientbound(ClientboundPackets1_21_2.RESPAWN, wrapper -> {
-            final int dimensionId = wrapper.passthrough(Types.VAR_INT);
-            final String world = wrapper.passthrough(Types.STRING);
-            trackWorldDataByKey1_20_5(wrapper.user(), dimensionId, world);
-
-            final PacketWrapper playerLoadedPacket = wrapper.create(ServerboundPackets1_21_4.PLAYER_LOADED);
-            playerLoadedPacket.scheduleSendToServer(Protocol1_21_4To1_21_2.class);
-        });
+        };
+        protocol.appendClientbound(ClientboundPackets1_21_2.LOGIN, playerLoadedHandler);
+        protocol.appendClientbound(ClientboundPackets1_21_2.RESPAWN, playerLoadedHandler);
 
         protocol.registerServerbound(ServerboundPackets1_21_2.MOVE_VEHICLE, wrapper -> {
             wrapper.passthrough(Types.DOUBLE); // X
@@ -78,7 +58,7 @@ public final class EntityPacketRewriter1_21_4 extends EntityRewriter<Clientbound
     @Override
     protected void registerRewrites() {
         dataTypeMapper().register();
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             VersionedTypes.V1_21_2.entityDataTypes.itemType,
             VersionedTypes.V1_21_2.entityDataTypes.blockStateType,
             VersionedTypes.V1_21_2.entityDataTypes.optionalBlockStateType,

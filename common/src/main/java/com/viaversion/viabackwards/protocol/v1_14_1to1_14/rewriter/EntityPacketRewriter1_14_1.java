@@ -54,34 +54,16 @@ public class EntityPacketRewriter1_14_1 extends LegacyEntityRewriter<Clientbound
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_14.ADD_MOB, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Entity UUID
-                map(Types.VAR_INT); // 2 - Entity Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Yaw
-                map(Types.BYTE); // 7 - Pitch
-                map(Types.BYTE); // 8 - Head Pitch
-                map(Types.SHORT); // 9 - Velocity X
-                map(Types.SHORT); // 10 - Velocity Y
-                map(Types.SHORT); // 11 - Velocity Z
-                map(Types1_14.ENTITY_DATA_LIST); // 12 - Entity data
+        registerLegacyAddMob(ClientboundPackets1_14.ADD_MOB, Types1_14.ENTITY_DATA_LIST, Types1_14.ENTITY_DATA_LIST);
+        protocol.appendClientbound(ClientboundPackets1_14.ADD_MOB, wrapper -> {
+            int entityId = wrapper.get(Types.VAR_INT, 0);
+            int type = wrapper.get(Types.VAR_INT, 1);
 
-                handler(wrapper -> {
-                    int entityId = wrapper.get(Types.VAR_INT, 0);
-                    int type = wrapper.get(Types.VAR_INT, 1);
+            // Register Type ID
+            tracker(wrapper.user()).addEntity(entityId, EntityTypes1_14.getTypeFromId(type));
 
-                    // Register Type ID
-                    tracker(wrapper.user()).addEntity(entityId, EntityTypes1_14.getTypeFromId(type));
-
-                    List<EntityData> entityDataList = wrapper.get(Types1_14.ENTITY_DATA_LIST, 0);
-                    handleEntityData(entityId, entityDataList, wrapper.user());
-                });
-            }
+            List<EntityData> entityDataList = wrapper.get(Types1_14.ENTITY_DATA_LIST, 0);
+            handleEntityData(entityId, entityDataList, wrapper.user());
         });
 
         // Entity data

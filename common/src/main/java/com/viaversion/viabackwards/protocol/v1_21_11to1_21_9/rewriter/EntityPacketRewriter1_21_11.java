@@ -72,7 +72,7 @@ public final class EntityPacketRewriter1_21_11 extends EntityRewriter<Clientboun
             data.setTypeAndValue(entityDataTypes.byteType, (byte) arm);
         });
 
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             entityDataTypes.itemType,
             entityDataTypes.blockStateType,
             entityDataTypes.optionalBlockStateType,

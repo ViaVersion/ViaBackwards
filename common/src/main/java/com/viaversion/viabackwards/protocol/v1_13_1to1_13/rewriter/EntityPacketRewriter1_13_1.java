@@ -24,7 +24,6 @@ import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_13;
 import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
 import com.viaversion.viaversion.api.minecraft.item.Item;
-import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.Types1_13;
 import com.viaversion.viaversion.libs.gson.JsonElement;
@@ -39,85 +38,37 @@ public class EntityPacketRewriter1_13_1 extends LegacyEntityRewriter<Clientbound
 
     @Override
     protected void registerPackets() {
-        protocol.registerClientbound(ClientboundPackets1_13.ADD_ENTITY, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity id
-                map(Types.UUID); // 1 - UUID
-                map(Types.BYTE); // 2 - Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Pitch
-                map(Types.BYTE); // 7 - Yaw
-                map(Types.INT); // 8 - Data
-
-                handler(wrapper -> {
-                    int entityId = wrapper.get(Types.VAR_INT, 0);
-                    byte type = wrapper.get(Types.BYTE, 0);
-                    int data = wrapper.get(Types.INT, 0);
-                    EntityTypes1_13.EntityType entType = EntityTypes1_13.ObjectType.getEntityType(type, data);
-                    if (entType == null) {
-                        return;
-                    }
-
-                    // Rewrite falling block
-                    if (entType.is(EntityTypes1_13.EntityType.FALLING_BLOCK)) {
-                        wrapper.set(Types.INT, 0, protocol.getMappingData().getNewBlockStateId(data));
-                    }
-
-                    // Track Entity
-                    tracker(wrapper.user()).addEntity(entityId, entType);
-                });
+        registerLegacyAddEntity(ClientboundPackets1_13.ADD_ENTITY);
+        protocol.appendClientbound(ClientboundPackets1_13.ADD_ENTITY, wrapper -> {
+            int entityId = wrapper.get(Types.VAR_INT, 0);
+            byte type = wrapper.get(Types.BYTE, 0);
+            int data = wrapper.get(Types.INT, 0);
+            EntityTypes1_13.EntityType entType = EntityTypes1_13.ObjectType.getEntityType(type, data);
+            if (entType == null) {
+                return;
             }
+
+            // Rewrite falling block
+            if (entType.is(EntityTypes1_13.EntityType.FALLING_BLOCK)) {
+                wrapper.set(Types.INT, 0, protocol.getMappingData().getNewBlockStateId(data));
+            }
+
+            // Track Entity
+            tracker(wrapper.user()).addEntity(entityId, entType);
         });
 
         registerTracker(ClientboundPackets1_13.ADD_EXPERIENCE_ORB, EntityTypes1_13.EntityType.EXPERIENCE_ORB);
         registerTracker(ClientboundPackets1_13.ADD_GLOBAL_ENTITY, EntityTypes1_13.EntityType.LIGHTNING_BOLT);
 
-        protocol.registerClientbound(ClientboundPackets1_13.ADD_MOB, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Entity UUID
-                map(Types.VAR_INT); // 2 - Entity Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Yaw
-                map(Types.BYTE); // 7 - Pitch
-                map(Types.BYTE); // 8 - Head Pitch
-                map(Types.SHORT); // 9 - Velocity X
-                map(Types.SHORT); // 10 - Velocity Y
-                map(Types.SHORT); // 11 - Velocity Z
-                map(Types1_13.ENTITY_DATA_LIST); // 12 - Entity data
-
-                // Track Entity
-                handler(getTrackerHandler());
-
-                // Rewrite Entity data
-                handler(wrapper -> {
-                    List<EntityData> entityDataList = wrapper.get(Types1_13.ENTITY_DATA_LIST, 0);
-                    handleEntityData(wrapper.get(Types.VAR_INT, 0), entityDataList, wrapper.user());
-                });
-            }
+        registerLegacyAddMob(ClientboundPackets1_13.ADD_MOB, Types1_13.ENTITY_DATA_LIST, Types1_13.ENTITY_DATA_LIST);
+        protocol.appendClientbound(ClientboundPackets1_13.ADD_MOB, getTrackerHandler());
+        protocol.appendClientbound(ClientboundPackets1_13.ADD_MOB, wrapper -> {
+            List<EntityData> entityDataList = wrapper.get(Types1_13.ENTITY_DATA_LIST, 0);
+            handleEntityData(wrapper.get(Types.VAR_INT, 0), entityDataList, wrapper.user());
         });
 
-        protocol.registerClientbound(ClientboundPackets1_13.ADD_PLAYER, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Player UUID
-                map(Types.DOUBLE); // 2 - X
-                map(Types.DOUBLE); // 3 - Y
-                map(Types.DOUBLE); // 4 - Z
-                map(Types.BYTE); // 5 - Yaw
-                map(Types.BYTE); // 6 - Pitch
-                map(Types1_13.ENTITY_DATA_LIST); // 7 - Entity data
-
-                handler(getTrackerAndDataHandler(Types1_13.ENTITY_DATA_LIST, EntityTypes1_13.EntityType.PLAYER));
-            }
-        });
+        registerLegacyAddPlayer(ClientboundPackets1_13.ADD_PLAYER, Types1_13.ENTITY_DATA_LIST, Types1_13.ENTITY_DATA_LIST);
+        protocol.appendClientbound(ClientboundPackets1_13.ADD_PLAYER, trackerAndRewriterHandler(Types1_13.ENTITY_DATA_LIST, EntityTypes1_13.EntityType.PLAYER));
 
         registerTracker(ClientboundPackets1_13.ADD_PAINTING, EntityTypes1_13.EntityType.PAINTING);
         registerJoinGame(ClientboundPackets1_13.LOGIN, EntityTypes1_13.EntityType.PLAYER);

@@ -149,7 +149,7 @@ public final class EntityPacketRewriter1_21_5 extends EntityRewriter<Clientbound
             data.setTypeAndValue(mappedEntityDataTypes.wolfVariantType, variant);
         });
 
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             mappedEntityDataTypes.itemType,
             mappedEntityDataTypes.blockStateType,
             mappedEntityDataTypes.optionalBlockStateType,

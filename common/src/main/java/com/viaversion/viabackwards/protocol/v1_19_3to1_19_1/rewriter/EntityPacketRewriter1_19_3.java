@@ -29,7 +29,6 @@ import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes1_19_3;
 import com.viaversion.viaversion.api.minecraft.signature.storage.ChatSession1_19_3;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
-import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.Types1_19;
 import com.viaversion.viaversion.api.type.types.version.Types1_19_3;
@@ -60,61 +59,38 @@ public final class EntityPacketRewriter1_19_3 extends EntityRewriter<Clientbound
     protected void registerPackets() {
         registerSetEntityData(ClientboundPackets1_19_3.SET_ENTITY_DATA, Types1_19_3.ENTITY_DATA_LIST, Types1_19.ENTITY_DATA_LIST);
 
-        protocol.registerClientbound(ClientboundPackets1_19_3.LOGIN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.INT); // Entity id
-                map(Types.BOOLEAN); // Hardcore
-                map(Types.BYTE); // Gamemode
-                map(Types.BYTE); // Previous Gamemode
-                map(Types.STRING_ARRAY); // World List
-                map(Types.NAMED_COMPOUND_TAG); // Dimension registry
-                map(Types.STRING); // Dimension key
-                map(Types.STRING); // World
-                handler(dimensionDataHandler());
-                handler(biomeSizeTracker());
-                handler(worldDataTrackerHandlerByKey());
-                handler(wrapper -> {
-                    final ChatTypeStorage1_19_3 chatTypeStorage = wrapper.user().get(ChatTypeStorage1_19_3.class);
-                    chatTypeStorage.clear();
+        registerLogin1_19(ClientboundPackets1_19_3.LOGIN);
+        protocol.appendClientbound(ClientboundPackets1_19_3.LOGIN, wrapper -> {
+            final ChatTypeStorage1_19_3 chatTypeStorage = wrapper.user().get(ChatTypeStorage1_19_3.class);
+            chatTypeStorage.clear();
 
-                    final CompoundTag registry = wrapper.get(Types.NAMED_COMPOUND_TAG, 0);
-                    final ListTag<CompoundTag> chatTypes = TagUtil.getRegistryEntries(registry, "chat_type", new ListTag<>(CompoundTag.class));
-                    for (final CompoundTag chatType : chatTypes) {
-                        final NumberTag idTag = chatType.getNumberTag("id");
-                        chatTypeStorage.addChatType(idTag.asInt(), chatType);
-                    }
-                });
-                handler(wrapper -> {
-                    final ChatSession1_19_3 chatSession = wrapper.user().get(ChatSession1_19_3.class);
+            final CompoundTag registry = wrapper.get(Types.NAMED_COMPOUND_TAG, 0);
+            final ListTag<CompoundTag> chatTypes = TagUtil.getRegistryEntries(registry, "chat_type", new ListTag<>(CompoundTag.class));
+            for (final CompoundTag chatType : chatTypes) {
+                final NumberTag idTag = chatType.getNumberTag("id");
+                chatTypeStorage.addChatType(idTag.asInt(), chatType);
+            }
 
-                    if (chatSession != null) {
-                        final PacketWrapper chatSessionUpdate = wrapper.create(ServerboundPackets1_19_3.CHAT_SESSION_UPDATE);
-                        chatSessionUpdate.write(Types.UUID, chatSession.getSessionId());
-                        chatSessionUpdate.write(Types.PROFILE_KEY, chatSession.getProfileKey());
-                        chatSessionUpdate.sendToServer(Protocol1_19_3To1_19_1.class);
-                    }
-                });
+            final ChatSession1_19_3 chatSession = wrapper.user().get(ChatSession1_19_3.class);
+            if (chatSession != null) {
+                final PacketWrapper chatSessionUpdate = wrapper.create(ServerboundPackets1_19_3.CHAT_SESSION_UPDATE);
+                chatSessionUpdate.write(Types.UUID, chatSession.getSessionId());
+                chatSessionUpdate.write(Types.PROFILE_KEY, chatSession.getProfileKey());
+                chatSessionUpdate.sendToServer(Protocol1_19_3To1_19_1.class);
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_19_3.RESPAWN, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.STRING); // Dimension
-                map(Types.STRING); // World
-                map(Types.LONG); // Seed
-                map(Types.UNSIGNED_BYTE); // Gamemode
-                map(Types.BYTE); // Previous gamemode
-                map(Types.BOOLEAN); // Debug
-                map(Types.BOOLEAN); // Flat
-                handler(worldDataTrackerHandlerByKey());
-                handler(wrapper -> {
-                    // Old clients will always keep entity data (packed here as 0x02), nothing we can do there
-                    final byte keepDataMask = wrapper.read(Types.BYTE);
-                    wrapper.write(Types.BOOLEAN, (keepDataMask & 1) != 0); // Keep attributes
-                });
-            }
+        registerRespawn1_19(ClientboundPackets1_19_3.RESPAWN);
+        protocol.appendClientbound(ClientboundPackets1_19_3.RESPAWN, wrapper -> {
+            wrapper.passthrough(Types.LONG); // Seed
+            wrapper.passthrough(Types.UNSIGNED_BYTE); // Gamemode
+            wrapper.passthrough(Types.BYTE); // Previous gamemode
+            wrapper.passthrough(Types.BOOLEAN); // Debug
+            wrapper.passthrough(Types.BOOLEAN); // Flat
+
+            // Old clients will always keep entity data (packed here as 0x02), nothing we can do there
+            final byte keepDataMask = wrapper.read(Types.BYTE);
+            wrapper.write(Types.BOOLEAN, (keepDataMask & 1) != 0); // Keep attributes
         });
 
         protocol.registerClientbound(ClientboundPackets1_19_3.PLAYER_INFO_UPDATE, ClientboundPackets1_19_1.PLAYER_INFO, wrapper -> {

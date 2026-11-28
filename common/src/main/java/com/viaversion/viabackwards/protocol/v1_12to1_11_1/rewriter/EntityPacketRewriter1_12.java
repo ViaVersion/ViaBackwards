@@ -42,72 +42,22 @@ public class EntityPacketRewriter1_12 extends LegacyEntityRewriter<ClientboundPa
 
     @Override
     protected void registerPackets() {
-        protocol.registerClientbound(ClientboundPackets1_12.ADD_ENTITY, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity id
-                map(Types.UUID); // 1 - UUID
-                map(Types.BYTE); // 2 - Type
-                map(Types.DOUBLE); // 3 - x
-                map(Types.DOUBLE); // 4 - y
-                map(Types.DOUBLE); // 5 - z
-                map(Types.BYTE); // 6 - Pitch
-                map(Types.BYTE); // 7 - Yaw
-                map(Types.INT); // 8 - data
-
-                // Track Entity
-                handler(getObjectTrackerHandler());
-                handler(getObjectRewriter(EntityTypes1_12.ObjectType::findById));
-
-                handler(protocol.getItemRewriter().getFallingBlockHandler());
-            }
-        });
+        registerLegacyAddEntity(ClientboundPackets1_12.ADD_ENTITY);
+        protocol.appendClientbound(ClientboundPackets1_12.ADD_ENTITY, objectTrackerHandler());
+        protocol.appendClientbound(ClientboundPackets1_12.ADD_ENTITY, getObjectRewriter(EntityTypes1_12.ObjectType::findById));
+        protocol.appendClientbound(ClientboundPackets1_12.ADD_ENTITY, protocol.getItemRewriter().getFallingBlockHandler());
 
         registerTracker(ClientboundPackets1_12.ADD_EXPERIENCE_ORB, EntityTypes1_12.EntityType.EXPERIENCE_ORB);
         registerTracker(ClientboundPackets1_12.ADD_GLOBAL_ENTITY, EntityTypes1_12.EntityType.LIGHTNING_BOLT);
 
-        protocol.registerClientbound(ClientboundPackets1_12.ADD_MOB, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity id
-                map(Types.UUID); // 1 - UUID
-                map(Types.VAR_INT); // 2 - Entity Type
-                map(Types.DOUBLE); // 3 - X
-                map(Types.DOUBLE); // 4 - Y
-                map(Types.DOUBLE); // 5 - Z
-                map(Types.BYTE); // 6 - Yaw
-                map(Types.BYTE); // 7 - Pitch
-                map(Types.BYTE); // 8 - Head Pitch
-                map(Types.SHORT); // 9 - Velocity X
-                map(Types.SHORT); // 10 - Velocity Y
-                map(Types.SHORT); // 11 - Velocity Z
-                map(Types.ENTITY_DATA_LIST1_12, Types.ENTITY_DATA_LIST1_9); // 12 - Entity data
-
-                // Track entity
-                handler(getTrackerHandler());
-
-                // Rewrite entity type / data
-                handler(getMobSpawnRewriter1_11(Types.ENTITY_DATA_LIST1_9));
-            }
-        });
+        registerLegacyAddMob(ClientboundPackets1_12.ADD_MOB, Types.ENTITY_DATA_LIST1_12, Types.ENTITY_DATA_LIST1_9);
+        protocol.appendClientbound(ClientboundPackets1_12.ADD_MOB, getTrackerHandler());
+        protocol.appendClientbound(ClientboundPackets1_12.ADD_MOB, getMobSpawnRewriter1_11(Types.ENTITY_DATA_LIST1_9));
 
         registerTracker(ClientboundPackets1_12.ADD_PAINTING, EntityTypes1_12.EntityType.PAINTING);
 
-        protocol.registerClientbound(ClientboundPackets1_12.ADD_PLAYER, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Player UUID
-                map(Types.DOUBLE); // 2 - X
-                map(Types.DOUBLE); // 3 - Y
-                map(Types.DOUBLE); // 4 - Z
-                map(Types.BYTE); // 5 - Yaw
-                map(Types.BYTE); // 6 - Pitch
-                map(Types.ENTITY_DATA_LIST1_12, Types.ENTITY_DATA_LIST1_9); // 7 - Entity data list
-
-                handler(getTrackerAndDataHandler(Types.ENTITY_DATA_LIST1_9, EntityTypes1_12.EntityType.PLAYER));
-            }
-        });
+        registerLegacyAddPlayer(ClientboundPackets1_12.ADD_PLAYER, Types.ENTITY_DATA_LIST1_12, Types.ENTITY_DATA_LIST1_9);
+        protocol.appendClientbound(ClientboundPackets1_12.ADD_PLAYER, trackerAndRewriterHandler(Types.ENTITY_DATA_LIST1_9, EntityTypes1_12.EntityType.PLAYER));
 
         protocol.registerClientbound(ClientboundPackets1_12.LOGIN, new PacketHandlers() {
             @Override

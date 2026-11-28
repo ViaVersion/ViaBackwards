@@ -60,7 +60,7 @@ public final class EntityPacketRewriter26_2 extends EntityRewriter<ClientboundPa
     @Override
     protected void registerRewrites() {
         dataTypeMapper().register();
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             MAPPED_DATA_TYPES.itemType,
             MAPPED_DATA_TYPES.blockStateType,
             MAPPED_DATA_TYPES.optionalBlockStateType,

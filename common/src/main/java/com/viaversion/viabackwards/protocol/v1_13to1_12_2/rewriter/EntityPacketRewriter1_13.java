@@ -73,103 +73,55 @@ public class EntityPacketRewriter1_13 extends LegacyEntityRewriter<ClientboundPa
             }
         });
 
-        protocol.registerClientbound(ClientboundPackets1_13.ADD_ENTITY, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT);
-                map(Types.UUID);
-                map(Types.BYTE);
-                map(Types.DOUBLE);
-                map(Types.DOUBLE);
-                map(Types.DOUBLE);
-                map(Types.BYTE);
-                map(Types.BYTE);
-                map(Types.INT);
-
-                handler(getObjectTrackerHandler());
-
-                handler(wrapper -> {
-                    int id = wrapper.get(Types.BYTE, 0);
-                    int data = wrapper.get(Types.INT, 0);
-                    EntityTypes1_13.ObjectType type = EntityTypes1_13.ObjectType.findById(id, data);
-                    if (type == EntityTypes1_13.ObjectType.FALLING_BLOCK) {
-                        int combined = Protocol1_13To1_12_2.MAPPINGS.getNewBlockStateId(data);
-                        combined = ((combined >> 4) & 0xFFF) | ((combined & 0xF) << 12);
-                        wrapper.set(Types.INT, 0, combined);
-                    } else if (type == EntityTypes1_13.ObjectType.ITEM_FRAME) {
-                        data = switch (data) {
-                            case 3 -> 0;
-                            case 4 -> 1;
-                            case 5 -> 3;
-                            default -> data;
-                        };
-                        wrapper.set(Types.INT, 0, data);
-                    } else if (type == EntityTypes1_13.ObjectType.TRIDENT) {
-                        wrapper.set(Types.BYTE, 0, (byte) EntityTypes1_13.ObjectType.TIPPED_ARROW.getId());
-                    }
-                });
+        registerLegacyAddEntity(ClientboundPackets1_13.ADD_ENTITY);
+        protocol.appendClientbound(ClientboundPackets1_13.ADD_ENTITY, objectTrackerHandler());
+        protocol.appendClientbound(ClientboundPackets1_13.ADD_ENTITY, wrapper -> {
+            int id = wrapper.get(Types.BYTE, 0);
+            int data = wrapper.get(Types.INT, 0);
+            EntityTypes1_13.ObjectType type = EntityTypes1_13.ObjectType.findById(id, data);
+            if (type == EntityTypes1_13.ObjectType.FALLING_BLOCK) {
+                int combined = Protocol1_13To1_12_2.MAPPINGS.getNewBlockStateId(data);
+                combined = ((combined >> 4) & 0xFFF) | ((combined & 0xF) << 12);
+                wrapper.set(Types.INT, 0, combined);
+            } else if (type == EntityTypes1_13.ObjectType.ITEM_FRAME) {
+                data = switch (data) {
+                    case 3 -> 0;
+                    case 4 -> 1;
+                    case 5 -> 3;
+                    default -> data;
+                };
+                wrapper.set(Types.INT, 0, data);
+            } else if (type == EntityTypes1_13.ObjectType.TRIDENT) {
+                wrapper.set(Types.BYTE, 0, (byte) EntityTypes1_13.ObjectType.TIPPED_ARROW.getId());
             }
         });
 
         registerTracker(ClientboundPackets1_13.ADD_EXPERIENCE_ORB, EntityTypes1_13.EntityType.EXPERIENCE_ORB);
         registerTracker(ClientboundPackets1_13.ADD_GLOBAL_ENTITY, EntityTypes1_13.EntityType.LIGHTNING_BOLT);
 
-        protocol.registerClientbound(ClientboundPackets1_13.ADD_MOB, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT);
-                map(Types.UUID);
-                map(Types.VAR_INT);
-                map(Types.DOUBLE);
-                map(Types.DOUBLE);
-                map(Types.DOUBLE);
-                map(Types.BYTE);
-                map(Types.BYTE);
-                map(Types.BYTE);
-                map(Types.SHORT);
-                map(Types.SHORT);
-                map(Types.SHORT);
-                map(Types1_13.ENTITY_DATA_LIST, Types.ENTITY_DATA_LIST1_12);
+        registerLegacyAddMob(ClientboundPackets1_13.ADD_MOB, Types1_13.ENTITY_DATA_LIST, Types.ENTITY_DATA_LIST1_12);
+        protocol.appendClientbound(ClientboundPackets1_13.ADD_MOB, wrapper -> {
+            int type = wrapper.get(Types.VAR_INT, 1);
+            EntityType entityType = EntityTypes1_13.EntityType.findById(type);
+            if (entityType == null) {
+                return;
+            }
 
-                handler(wrapper -> {
-                    int type = wrapper.get(Types.VAR_INT, 1);
-                    EntityType entityType = EntityTypes1_13.EntityType.findById(type);
-                    if (entityType == null) {
-                        return;
-                    }
+            tracker(wrapper.user()).addEntity(wrapper.get(Types.VAR_INT, 0), entityType);
 
-                    tracker(wrapper.user()).addEntity(wrapper.get(Types.VAR_INT, 0), entityType);
-
-                    int oldId = EntityIdMappings1_12_2.getOldId(type);
-                    if (oldId == -1) {
-                        if (!hasData(entityType)) {
-                            protocol.getLogger().warning("Could not find entity type mapping " + type + "/" + entityType);
-                        }
-                    } else {
-                        wrapper.set(Types.VAR_INT, 1, oldId);
-                    }
-                });
-
-                // Rewrite entity type / ddata
-                handler(getMobSpawnRewriter1_11(Types.ENTITY_DATA_LIST1_12));
+            int oldId = EntityIdMappings1_12_2.getOldId(type);
+            if (oldId == -1) {
+                if (!hasData(entityType)) {
+                    protocol.getLogger().warning("Could not find entity type mapping " + type + "/" + entityType);
+                }
+            } else {
+                wrapper.set(Types.VAR_INT, 1, oldId);
             }
         });
+        protocol.appendClientbound(ClientboundPackets1_13.ADD_MOB, getMobSpawnRewriter1_11(Types.ENTITY_DATA_LIST1_12));
 
-        protocol.registerClientbound(ClientboundPackets1_13.ADD_PLAYER, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT);
-                map(Types.UUID);
-                map(Types.DOUBLE);
-                map(Types.DOUBLE);
-                map(Types.DOUBLE);
-                map(Types.BYTE);
-                map(Types.BYTE);
-                map(Types1_13.ENTITY_DATA_LIST, Types.ENTITY_DATA_LIST1_12);
-
-                handler(getTrackerAndDataHandler(Types.ENTITY_DATA_LIST1_12, EntityTypes1_13.EntityType.PLAYER));
-            }
-        });
+        registerLegacyAddPlayer(ClientboundPackets1_13.ADD_PLAYER, Types1_13.ENTITY_DATA_LIST, Types.ENTITY_DATA_LIST1_12);
+        protocol.appendClientbound(ClientboundPackets1_13.ADD_PLAYER, trackerAndRewriterHandler(Types.ENTITY_DATA_LIST1_12, EntityTypes1_13.EntityType.PLAYER));
 
         protocol.registerClientbound(ClientboundPackets1_13.ADD_PAINTING, new PacketHandlers() {
             @Override

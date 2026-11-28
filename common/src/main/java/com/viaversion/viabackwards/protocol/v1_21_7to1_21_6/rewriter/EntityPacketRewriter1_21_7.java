@@ -35,7 +35,7 @@ public final class EntityPacketRewriter1_21_7 extends EntityRewriter<Clientbound
     @Override
     protected void registerRewrites() {
         final EntityDataTypes1_21_5 mappedEntityDataTypes = VersionedTypes.V1_21_6.entityDataTypes;
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             mappedEntityDataTypes.itemType,
             mappedEntityDataTypes.blockStateType,
             mappedEntityDataTypes.optionalBlockStateType,

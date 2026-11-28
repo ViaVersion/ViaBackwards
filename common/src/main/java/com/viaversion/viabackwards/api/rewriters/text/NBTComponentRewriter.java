@@ -17,13 +17,9 @@
  */
 package com.viaversion.viabackwards.api.rewriters.text;
 
-import com.viaversion.nbt.tag.CompoundTag;
-import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.viabackwards.api.BackwardsProtocol;
 import com.viaversion.viabackwards.api.data.TranslatableMappings;
-import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
-import com.viaversion.viaversion.libs.gson.JsonObject;
 import java.util.Map;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -39,22 +35,6 @@ public class NBTComponentRewriter<C extends ClientboundPacketType> extends com.v
     public NBTComponentRewriter(final BackwardsProtocol<C, ?, ?, ?> protocol, final String version) {
         super(protocol);
         this.translatables = TranslatableMappings.translatablesFor(version);
-    }
-
-    @Override
-    protected void handleTranslate(final JsonObject root, final String translate) {
-        final String newTranslate = mappedTranslationKey(translate);
-        if (newTranslate != null) {
-            root.addProperty("translate", newTranslate);
-        }
-    }
-
-    @Override
-    protected void handleTranslate(final UserConnection connection, final CompoundTag parentTag, final StringTag translateTag) {
-        final String newTranslate = mappedTranslationKey(translateTag.getValue());
-        if (newTranslate != null) {
-            parentTag.put("translate", new StringTag(newTranslate));
-        }
     }
 
     @Override

@@ -267,7 +267,7 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
     @Override
     protected void registerRewrites() {
         dataTypeMapper().removed(VersionedTypes.V26_3.entityDataTypes.dyeColorType).register();
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             MAPPED_DATA_TYPES.itemType,
             MAPPED_DATA_TYPES.blockStateType,
             MAPPED_DATA_TYPES.optionalBlockStateType,

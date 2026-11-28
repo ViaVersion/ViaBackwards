@@ -175,7 +175,7 @@ public final class EntityPacketRewriter1_21 extends EntityRewriter<ClientboundPa
                 event.cancel();
             }
         });
-        registerEntityDataTypeHandler1_20_3(
+        registerEntityDataTypeHandler(
             mappedEntityDataTypes.itemType,
             mappedEntityDataTypes.blockStateType,
             mappedEntityDataTypes.optionalBlockStateType,

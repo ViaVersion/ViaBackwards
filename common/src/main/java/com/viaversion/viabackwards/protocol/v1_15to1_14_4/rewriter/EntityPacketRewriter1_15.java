@@ -126,24 +126,13 @@ public class EntityPacketRewriter1_15 extends EntityRewriter<ClientboundPackets1
         registerTracker(ClientboundPackets1_15.ADD_GLOBAL_ENTITY, EntityTypes1_15.LIGHTNING_BOLT);
         registerTracker(ClientboundPackets1_15.ADD_PAINTING, EntityTypes1_15.PAINTING);
 
-        protocol.registerClientbound(ClientboundPackets1_15.ADD_PLAYER, new PacketHandlers() {
-            @Override
-            public void register() {
-                map(Types.VAR_INT); // 0 - Entity ID
-                map(Types.UUID); // 1 - Player UUID
-                map(Types.DOUBLE); // 2 - X
-                map(Types.DOUBLE); // 3 - Y
-                map(Types.DOUBLE); // 4 - Z
-                map(Types.BYTE); // 5 - Yaw
-                map(Types.BYTE); // 6 - Pitch
-                handler(wrapper -> {
-                    final int entityId = wrapper.get(Types.VAR_INT, 0);
-                    tracker(wrapper.user()).addEntity(entityId, EntityTypes1_15.PLAYER);
+        registerLegacyAddPlayer(ClientboundPackets1_15.ADD_PLAYER, null, null);
+        protocol.appendClientbound(ClientboundPackets1_15.ADD_PLAYER, wrapper -> {
+            final int entityId = wrapper.get(Types.VAR_INT, 0);
+            tracker(wrapper.user()).addEntity(entityId, EntityTypes1_15.PLAYER);
 
-                    // Entity data is no longer sent in 1.15, so we have to send an empty one
-                    wrapper.write(Types1_14.ENTITY_DATA_LIST, new ArrayList<>());
-                });
-            }
+            // Entity data is no longer sent in 1.15, so we have to send an empty one
+            wrapper.write(Types1_14.ENTITY_DATA_LIST, new ArrayList<>());
         });
 
         registerSetEntityData(ClientboundPackets1_15.SET_ENTITY_DATA, Types1_14.ENTITY_DATA_LIST);
