@@ -35,6 +35,7 @@ import com.viaversion.viaversion.api.data.entity.EntityTracker;
 import com.viaversion.viaversion.api.minecraft.GameProfile;
 import com.viaversion.viaversion.api.minecraft.Holder;
 import com.viaversion.viaversion.api.minecraft.Particle;
+import com.viaversion.viaversion.api.minecraft.RegistryType;
 import com.viaversion.viaversion.api.minecraft.SoundEvent;
 import com.viaversion.viaversion.api.minecraft.Vector3d;
 import com.viaversion.viaversion.api.platform.providers.ViaProviders;
@@ -69,6 +70,8 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.provider.ConnectionOption
 import com.viaversion.viaversion.protocols.v26_3to26_4.provider.KeyExchangeProvider;
 import com.viaversion.viaversion.protocols.v26_3to26_4.provider.SessionAuthenticationProvider;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.CommandRewriter26_4;
+import com.viaversion.viaversion.libs.fastutil.ints.IntArrayList;
+import com.viaversion.viaversion.libs.fastutil.ints.IntList;
 import com.viaversion.viaversion.rewriter.ParticleRewriter;
 import com.viaversion.viaversion.rewriter.RecipeDisplayRewriter;
 import com.viaversion.viaversion.rewriter.TagRewriter;
@@ -98,7 +101,32 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
     private final BlockItemPacketRewriter26_4 itemRewriter = new BlockItemPacketRewriter26_4(this);
     private final ParticleRewriter<ClientboundPacket26_4> particleRewriter = new ParticleRewriter26_4(this);
     private final NBTComponentRewriter<ClientboundPacket26_4> translatableRewriter = new ComponentRewriter26_4(this);
-    private final TagRewriter<ClientboundPacket26_4> tagRewriter = new TagRewriter<>(this);
+    private final TagRewriter<ClientboundPacket26_4> tagRewriter = new TagRewriter<>(this) {
+        @Override
+        public void handle(final PacketWrapper wrapper, final RegistryType registryType) {
+            if (registryType != RegistryType.FLUID) {
+                super.handle(wrapper, registryType);
+                return;
+            }
+
+            // Add back flowing water and lava as separate fluids
+            final int tagsSize = wrapper.passthrough(Types.VAR_INT);
+            for (int i = 0; i < tagsSize; i++) {
+                wrapper.passthrough(Types.STRING);
+                final int[] ids = wrapper.read(Types.VAR_INT_ARRAY_PRIMITIVE);
+                final IntList mappedIds = new IntArrayList(ids.length * 2);
+                for (final int id : ids) {
+                    if (id == 0) {
+                        mappedIds.add(0); // Empty
+                    } else if (id == 1 || id == 2) {
+                        mappedIds.add(id * 2 - 1); // Flowing
+                        mappedIds.add(id * 2); // Source
+                    }
+                }
+                wrapper.write(Types.VAR_INT_ARRAY_PRIMITIVE, mappedIds.toIntArray());
+            }
+        }
+    };
     private final BackwardsRegistryRewriter registryDataRewriter = new BackwardsRegistryRewriter(this);
     private final BlockPacketRewriter26_4 blockRewriter = new BlockPacketRewriter26_4(this);
     private final RecipeDisplayRewriter<ClientboundPacket26_4> recipeRewriter = new RecipeDisplayRewriter26_3<>(this);
