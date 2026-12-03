@@ -27,6 +27,8 @@ import com.viaversion.viabackwards.protocol.v26_2to26_1.rewriter.BlockItemPacket
 import com.viaversion.viabackwards.protocol.v26_2to26_1.rewriter.ComponentRewriter26_2;
 import com.viaversion.viabackwards.protocol.v26_2to26_1.rewriter.EntityPacketRewriter26_2;
 import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.data.ParticleMappings;
+import com.viaversion.viaversion.api.minecraft.Particle;
 import com.viaversion.viaversion.api.minecraft.data.version.StructuredDataKeys1_21_11;
 import com.viaversion.viaversion.api.minecraft.data.version.StructuredDataKeys26_2;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_1;
@@ -61,7 +63,20 @@ public final class Protocol26_2To26_1 extends BackwardsProtocol<ClientboundPacke
     private static final int WHITE_TEAM_COLOR = 15;
     private final EntityPacketRewriter26_2 entityRewriter = new EntityPacketRewriter26_2(this);
     private final BlockItemPacketRewriter26_2 itemRewriter = new BlockItemPacketRewriter26_2(this);
-    private final ParticleRewriter<ClientboundPacket26_1> particleRewriter = new ParticleRewriter<>(this);
+    private final ParticleRewriter<ClientboundPacket26_1> particleRewriter = new ParticleRewriter<>(this) {
+        @Override
+        public void rewriteParticle(final UserConnection connection, final Particle particle) {
+            final ParticleMappings mappings = MAPPINGS.getParticleMappings();
+            final int id = particle.id();
+            final int geyserId = mappings.id("geyser");
+            if (id == geyserId || id == mappings.id("geyser_base") || id == mappings.id("geyser_poof") || id == mappings.id("geyser_plume")) {
+                particle.getArguments().clear(); // Water blocks, burst impulse base
+                particle.setId(geyserId);
+            }
+
+            super.rewriteParticle(connection, particle);
+        }
+    };
     private final NBTComponentRewriter<ClientboundPacket26_1> translatableRewriter = new ComponentRewriter26_2(this);
     private final TagRewriter<ClientboundPacket26_1> tagRewriter = new TagRewriter<>(this);
     private final BlockRewriter<ClientboundPacket26_1> blockRewriter = new BlockRewriter1_21_5<>(this, ChunkType26_1::new);
