@@ -29,6 +29,7 @@ public final class ProtocolStorables26_4 extends ProtocolStorablesBase {
     private String username;
     private KeyExchange keyExchange;
     private boolean pendingCipherSwap;
+    private boolean modListSent;
 
     public @Nullable String username() {
         return username;
@@ -76,6 +77,14 @@ public final class ProtocolStorables26_4 extends ProtocolStorablesBase {
 
     public void setPendingOutboundCompression(final boolean pendingOutboundCompression) {
         this.pendingOutboundCompression = pendingOutboundCompression;
+    }
+
+    public boolean modListSent() {
+        return modListSent;
+    }
+
+    public void setModListSent(final boolean modListSent) {
+        this.modListSent = modListSent;
     }
 
     /**

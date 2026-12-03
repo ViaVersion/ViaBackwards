@@ -288,18 +288,21 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
         registerClientbound(State.LOGIN, ClientboundLoginPackets.KEY, this::handleEncryptionRequest);
 
         registerServerbound(State.LOGIN, ServerboundLoginPackets.LOGIN_ACKNOWLEDGED, wrapper -> {
+            final ProtocolStorables26_4 storables = wrapper.user().storables(Protocol26_4To26_3.this);
+            if (!storables.pendingOutboundCompression()) {
+                return;
+            }
+
+            // Send the acknowledgement before outbound compression is applied
+            storables.setPendingOutboundCompression(false);
             wrapper.sendToServer(Protocol26_4To26_3.class);
             wrapper.cancel();
 
-            final ProtocolStorables26_4 storables = wrapper.user().storables(Protocol26_4To26_3.this);
-            if (storables.pendingOutboundCompression()) {
-                storables.setPendingOutboundCompression(false);
-                final ConnectionOptionsProvider provider = Via.getManager().getProviders().get(ConnectionOptionsProvider.class);
-                provider.applyOutbound(wrapper.user(), ConnectionOptionsProvider.COMPRESSION, storables.compressionThreshold());
-            }
-
-            sendEmptyModList(wrapper.user());
+            final ConnectionOptionsProvider provider = Via.getManager().getProviders().get(ConnectionOptionsProvider.class);
+            provider.applyOutbound(wrapper.user(), ConnectionOptionsProvider.COMPRESSION, storables.compressionThreshold());
         });
+
+        appendServerbound(ServerboundConfigurationPackets1_21_9.FINISH_CONFIGURATION, wrapper -> sendEmptyModList(wrapper.user()));
 
         registerClientbound(State.LOGIN, ClientboundLoginPackets.APPLY_OPTIONS, wrapper -> {
             wrapper.cancel();
@@ -388,13 +391,17 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
 
         wrapper.setPacketType(ServerboundLoginPackets.LOGIN_ACKNOWLEDGED);
         wrapper.user().getProtocolInfo().setState(State.CONFIGURATION); // Base protocol tracking only saw the header
-        wrapper.sendToServer(Protocol26_4To26_3.class);
-        wrapper.cancel();
-        sendEmptyModList(wrapper.user());
         return true;
     }
 
     private void sendEmptyModList(final UserConnection user) {
+        final ProtocolStorables26_4 storables = user.storables(this);
+        if (storables.modListSent()) {
+            // Only sent once per connection, not again when reconfiguring
+            return;
+        }
+
+        storables.setModListSent(true);
         final PacketWrapper modList = PacketWrapper.create(ServerboundConfigurationPackets1_21_9.CUSTOM_PAYLOAD, user);
         modList.write(Types.STRING, "minecraft:mod_list");
         modList.write(Types.VAR_INT, 0); // Entries
