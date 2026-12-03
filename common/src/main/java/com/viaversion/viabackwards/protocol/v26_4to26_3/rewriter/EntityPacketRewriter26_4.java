@@ -34,7 +34,7 @@ public final class EntityPacketRewriter26_4 extends EntityRewriter<ClientboundPa
 
     private static final EntityDataTypes26_3 MAPPED_DATA_TYPES = VersionedTypes.V26_3.entityDataTypes;
     private static final int ENTITY_PATHS_SUBSCRIPTION_ID = 5;
-    private static final int CANCEL_USE_ITEM_ACTION = 6;
+    private static final int CANCEL_USE_ITEM_ACTION = 7;
 
     public EntityPacketRewriter26_4(final Protocol26_4To26_3 protocol) {
         super(protocol, MAPPED_DATA_TYPES.optionalComponentType, MAPPED_DATA_TYPES.booleanType);
