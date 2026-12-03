@@ -17,13 +17,26 @@
  */
 package com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter;
 
+import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.viabackwards.api.rewriters.text.NBTComponentRewriter;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.Protocol26_4To26_3;
+import com.viaversion.viaversion.api.connection.UserConnection;
+import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
 
 public final class ComponentRewriter26_4 extends NBTComponentRewriter<ClientboundPacket26_4> {
 
     public ComponentRewriter26_4(final Protocol26_4To26_3 protocol) {
         super(protocol);
+    }
+
+    @Override
+    protected void handleShowItem(final UserConnection connection, final CompoundTag itemTag, final CompoundTag componentsTag) {
+        super.handleShowItem(connection, itemTag, componentsTag);
+        if (componentsTag == null) {
+            return;
+        }
+
+        removeDataComponents(componentsTag, StructuredDataKey.DISPENSE_BEHAVIOR);
     }
 }

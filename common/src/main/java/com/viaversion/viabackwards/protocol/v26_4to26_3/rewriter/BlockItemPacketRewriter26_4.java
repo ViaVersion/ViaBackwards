@@ -18,6 +18,7 @@
 package com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viabackwards.api.rewriters.BackwardsStructuredItemRewriter;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.Protocol26_4To26_3;
 import com.viaversion.viaversion.api.connection.UserConnection;
@@ -25,6 +26,7 @@ import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.minecraft.item.data.TooltipDisplay;
+import com.viaversion.viaversion.libs.fastutil.ints.IntSortedSets;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
 
@@ -60,9 +62,18 @@ public final class BlockItemPacketRewriter26_4 extends BackwardsStructuredItemRe
             return;
         }
 
-        final TooltipDisplay tooltipDisplay = container.get(StructuredDataKey.TOOLTIP_DISPLAY1_21_5);
-        if (tooltipDisplay != null && backupTag.contains("tooltip_display_split_lines")) {
-            container.set(StructuredDataKey.TOOLTIP_DISPLAY1_21_5, new TooltipDisplay(false, tooltipDisplay.hideTooltip(), tooltipDisplay.hiddenComponents()));
+        if (backupTag.contains("tooltip_display_split_lines")) {
+            final TooltipDisplay tooltipDisplay = container.get(StructuredDataKey.TOOLTIP_DISPLAY1_21_5);
+            if (tooltipDisplay != null) {
+                container.set(StructuredDataKey.TOOLTIP_DISPLAY1_21_5, new TooltipDisplay(false, tooltipDisplay.hideTooltip(), tooltipDisplay.hiddenComponents()));
+            } else if (!container.has(StructuredDataKey.TOOLTIP_DISPLAY1_21_5)) {
+                container.set(StructuredDataKey.TOOLTIP_DISPLAY1_21_5, new TooltipDisplay(false, false, IntSortedSets.EMPTY_SET));
+            }
+        }
+
+        final Tag dispenseBehavior = backupTag.get("dispense_behavior");
+        if (dispenseBehavior != null) {
+            container.set(StructuredDataKey.DISPENSE_BEHAVIOR, dispenseBehavior);
         }
     }
 
@@ -73,6 +84,11 @@ public final class BlockItemPacketRewriter26_4 extends BackwardsStructuredItemRe
         final TooltipDisplay tooltipDisplay = dataContainer.get(StructuredDataKey.TOOLTIP_DISPLAY26_4);
         if (tooltipDisplay != null && !tooltipDisplay.splitLines()) {
             backupTag.putBoolean("tooltip_display_split_lines", false);
+        }
+
+        final Tag dispenseBehavior = dataContainer.get(StructuredDataKey.DISPENSE_BEHAVIOR);
+        if (dispenseBehavior != null) {
+            backupTag.put("dispense_behavior", dispenseBehavior.copy());
         }
     }
 }
