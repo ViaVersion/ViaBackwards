@@ -137,6 +137,11 @@ public final class BlockItemPacketRewriter1_21_5 extends BackwardsStructuredItem
         });
 
         protocol.replaceServerbound(ServerboundPackets1_21_4.SET_CREATIVE_MODE_SLOT, wrapper -> {
+            if (!protocol.getEntityRewriter().tracker(wrapper.user()).canInstaBuild()) {
+                wrapper.cancel();
+                return;
+            }
+
             wrapper.passthrough(Types.SHORT); // Slot
 
             final Item item = handleItemToServer(wrapper.user(), wrapper.read(mappedItemType()));
@@ -145,6 +150,10 @@ public final class BlockItemPacketRewriter1_21_5 extends BackwardsStructuredItem
 
         protocol.replaceServerbound(ServerboundPackets1_21_4.CONTAINER_CLICK, wrapper -> {
             wrapper.passthrough(Types.VAR_INT); // Container id
+            if (ignore1_20_5ClickItems(wrapper, Types.HASHED_ITEM, HashedStructuredItem::empty)) {
+                return;
+            }
+
             wrapper.passthrough(Types.VAR_INT); // State id
             wrapper.passthrough(Types.SHORT); // Slot
             wrapper.passthrough(Types.BYTE); // Button
@@ -278,7 +287,7 @@ public final class BlockItemPacketRewriter1_21_5 extends BackwardsStructuredItem
             return;
         }
 
-        final HashedItem originalHash = originalHashedItemFromBackup(item);
+        final HashedItem originalHash = originalHashedItemFromBackup(wrapper.user(), item);
         if (originalHash != null) {
             wrapper.write(Types.HASHED_ITEM, originalHash);
         } else {
@@ -289,14 +298,14 @@ public final class BlockItemPacketRewriter1_21_5 extends BackwardsStructuredItem
         }
     }
 
-    private @Nullable HashedItem originalHashedItemFromBackup(final Item item) {
+    private @Nullable HashedItem originalHashedItemFromBackup(final UserConnection connection, final Item item) {
         final CompoundTag customData = item.dataContainer().get(StructuredDataKey.CUSTOM_DATA);
         final CompoundTag originalHashes;
         if (customData == null || (originalHashes = customData.getCompoundTag(ORIGINAL_HASHES_KEY)) == null) {
             return null;
         }
 
-        final OriginalHashedItem originalHashedItem = backedUpOriginalHashes(originalHashes, item);
+        final OriginalHashedItem originalHashedItem = backedUpOriginalHashes(connection, originalHashes, item);
         if (originalHashedItem == null) {
             return null;
         }

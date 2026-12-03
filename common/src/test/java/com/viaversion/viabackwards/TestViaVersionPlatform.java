@@ -15,24 +15,39 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package com.viaversion.viabackwards.protocol.registration;
+package com.viaversion.viabackwards;
 
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
-import com.viaversion.viaversion.protocol.shared_registration.SharedRegistrations;
+import com.viaversion.viaversion.configuration.AbstractViaConfig;
+import com.viaversion.viaversion.platform.UserConnectionViaVersionPlatform;
+import java.util.logging.Logger;
 
-public final class BackwardsRegistrations {
+final class TestViaVersionPlatform extends UserConnectionViaVersionPlatform {
 
-    private static final SharedRegistrations REGISTRATIONS = SharedRegistrations.create();
-
-    public static void apply() {
-        REGISTRATIONS.registrations()
-            .range(ProtocolVersion.v1_10, ProtocolVersion.v1_19_3, RegistryRegistrations::registerNamedSound1_10)
-            .since(ProtocolVersion.v1_14, RegistryRegistrations::registerStopSound1_14)
-
-            .register();
+    TestViaVersionPlatform() {
+        super(null);
     }
 
-    public static SharedRegistrations registrations() {
-        return REGISTRATIONS;
+    @Override
+    public String getPlatformName() {
+        return "Test";
+    }
+
+    @Override
+    public String getPlatformVersion() {
+        return "test";
+    }
+
+    @Override
+    public Logger createLogger(final String name) {
+        return Logger.getGlobal();
+    }
+
+    @Override
+    protected AbstractViaConfig createConfig() {
+        return new AbstractViaConfig(null, null) {
+            @Override
+            public void reload() {
+            }
+        };
     }
 }
