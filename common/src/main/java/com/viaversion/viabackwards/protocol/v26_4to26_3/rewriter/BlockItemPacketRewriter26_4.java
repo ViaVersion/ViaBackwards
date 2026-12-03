@@ -21,19 +21,24 @@ import com.viaversion.nbt.tag.CompoundTag;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viabackwards.api.rewriters.BackwardsStructuredItemRewriter;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.Protocol26_4To26_3;
+import com.viaversion.viabackwards.protocol.v26_4to26_3.storage.ProtocolStorables26_4;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataContainer;
 import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.minecraft.item.data.TooltipDisplay;
+import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.libs.fastutil.ints.IntSortedSets;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 
 import static com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.BlockItemPacketRewriter26_4.downgradeData;
 import static com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.BlockItemPacketRewriter26_4.upgradeData;
 
 public final class BlockItemPacketRewriter26_4 extends BackwardsStructuredItemRewriter<ClientboundPacket26_4, ServerboundPacket26_3, Protocol26_4To26_3> {
+
+    private static final int JUKEBOX_MENU_TYPE = 8;
 
     public BlockItemPacketRewriter26_4(final Protocol26_4To26_3 protocol) {
         super(protocol);
@@ -41,6 +46,24 @@ public final class BlockItemPacketRewriter26_4 extends BackwardsStructuredItemRe
 
     @Override
     public void registerPackets() {
+        // Jukebox menu -> chest
+        protocol.replaceClientbound(ClientboundPackets26_4.OPEN_SCREEN, wrapper -> {
+            final int containerId = wrapper.passthrough(Types.VAR_INT);
+            final int menuType = wrapper.read(Types.VAR_INT);
+            final ProtocolStorables26_4 storables = wrapper.user().storables(protocol);
+            storables.setJukeboxContainerId(menuType == JUKEBOX_MENU_TYPE ? containerId : -1);
+
+            wrapper.write(Types.VAR_INT, protocol.getMappingData().getMenuMappings().getNewId(menuType));
+            protocol.getComponentRewriter().passthroughAndProcess(wrapper);
+        });
+
+        protocol.registerClientbound(ClientboundPackets26_4.CONTAINER_SET_DATA, wrapper -> {
+            final int containerId = wrapper.passthrough(Types.VAR_INT);
+            final ProtocolStorables26_4 storables = wrapper.user().storables(protocol);
+            if (storables.jukeboxContainerId() == containerId) {
+                wrapper.cancel();
+            }
+        });
     }
 
     @Override

@@ -30,6 +30,7 @@ public final class ProtocolStorables26_4 extends ProtocolStorablesBase {
     private KeyExchange keyExchange;
     private boolean pendingCipherSwap;
     private boolean modListSent;
+    private int jukeboxContainerId = -1;
 
     public @Nullable String username() {
         return username;
@@ -97,5 +98,13 @@ public final class ProtocolStorables26_4 extends ProtocolStorablesBase {
      * @param challenge          challenge sent to the client
      */
     public record KeyExchange(long salt, String serverId, PublicKey serverKey, boolean shouldAuthenticate, byte[] challenge) {
+    }
+
+    public int jukeboxContainerId() {
+        return jukeboxContainerId;
+    }
+
+    public void setJukeboxContainerId(final int jukeboxContainerId) {
+        this.jukeboxContainerId = jukeboxContainerId;
     }
 }
