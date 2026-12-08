@@ -113,7 +113,7 @@ public class BackwardsRegistryRewriter extends RegistryDataRewriter {
         }
     }
 
-    private void updateSound(final CompoundTag tag, final String name) {
+    protected void updateSound(final CompoundTag tag, final String name) {
         if (tag == null) {
             return;
         }
