@@ -17,13 +17,7 @@
  */
 package com.viaversion.viabackwards;
 
-import com.viaversion.viaversion.ViaManagerImpl;
-import com.viaversion.viaversion.api.Via;
-import com.viaversion.viaversion.api.platform.ViaPlatformLoader;
-import com.viaversion.viaversion.commands.ViaCommandHandler;
-import com.viaversion.viaversion.platform.NoopInjector;
 import java.io.File;
-import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,15 +25,6 @@ final class PlatformBootstrapTest {
 
     @Test
     void platformLoads(@TempDir final File dataFolder) throws InterruptedException {
-        ViaManagerImpl.initAndLoad(new TestViaVersionPlatform(), new NoopInjector(), new ViaCommandHandler(false), ViaPlatformLoader.NOOP);
-        new TestViaBackwardsPlatform(dataFolder).init(new File(dataFolder, "config.yml"));
-
-        try {
-            while (!Via.getManager().getProtocolManager().checkForMappingCompletion(true)) {
-                Thread.sleep(100);
-            }
-        } catch (final CompletionException e) {
-            throw new AssertionError("Protocol or mapping loading failed", e.getCause());
-        }
+        PlatformTestBase.ensureLoaded(dataFolder);
     }
 }
