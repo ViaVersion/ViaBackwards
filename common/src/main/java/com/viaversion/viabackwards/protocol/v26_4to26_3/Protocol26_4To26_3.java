@@ -70,6 +70,7 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.provider.ConnectionOption
 import com.viaversion.viaversion.protocols.v26_3to26_4.provider.KeyExchangeProvider;
 import com.viaversion.viaversion.protocols.v26_3to26_4.provider.SessionAuthenticationProvider;
 import com.viaversion.viaversion.protocols.v26_3to26_4.rewriter.CommandRewriter26_4;
+import com.viaversion.viaversion.protocols.v26_3to26_4.storage.CompressionOptionsHandler;
 import com.viaversion.viaversion.libs.fastutil.ints.IntArrayList;
 import com.viaversion.viaversion.libs.fastutil.ints.IntList;
 import com.viaversion.viaversion.rewriter.ParticleRewriter;
@@ -252,7 +253,7 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
         registryDataRewriter.remove("block_sound_set");
         registryDataRewriter.remove("dispense_behavior");
 
-        // Server-side, hold back the threshold, then send the login finished and read the acknowledgement in the compressed format without actually compressing.
+        // Server-side, hold back the threshold, then send the login finished and read the acknowledgement in the compressed format ourselves.
         // Client-side, the platform applies it through the ConnectionOptionsProvider.
         registerClientbound(State.LOGIN, ClientboundLoginPackets.SETUP_COMPRESSION, wrapper -> {
             wrapper.cancel();
@@ -291,7 +292,7 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
             loginFinished.write(Types.STRING, name);
             loginFinished.write(Types.PROFILE_PROPERTY_ARRAY, properties);
             loginFinished.write(Types.UUID, sessionId);
-            sendWithUncompressedHeader(loginFinished);
+            sendCompressionFramed(loginFinished, storables.compressionThreshold());
 
             // Clients older than 1.20.2 don't send the acknowledgement themselves
             storables.setCompressedLoginAcknowledgement(wrapper.user().getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_20_2));
@@ -369,7 +370,7 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
         return Holder.of(new SoundEvent("intentionally_empty", null));
     }
 
-    private void sendWithUncompressedHeader(final PacketWrapper wrapper) {
+    private void sendCompressionFramed(final PacketWrapper wrapper, final int threshold) {
         final UserConnection user = wrapper.user();
         final List<Protocol> protocols = new ArrayList<>();
         for (final Protocol protocol : user.getProtocolInfo().getPipeline().pipes(Protocol26_4To26_3.class, true, Direction.CLIENTBOUND)) {
@@ -386,9 +387,8 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
 
         final ByteBuf buf = user.getChannel().alloc().buffer();
         try {
-            Types.VAR_INT.writePrimitive(buf, 0); // Data length, 0 for uncompressed
             wrapper.writeToBuffer(buf);
-            user.sendRawPacket(buf.retain());
+            user.sendRawPacket(CompressionOptionsHandler.frame(user.getChannel().alloc(), buf, threshold));
         } finally {
             buf.release();
         }
