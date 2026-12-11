@@ -3,14 +3,14 @@ metadata.format.version = "1.1"
 [versions]
 
 # ViaVersion
-viaver = "5.13.0-mc26.4-SNAPSHOT"
+viaver = "5.13.0"
 
 # Common provided
 netty = "4.0.20.Final"
 guava = "17.0"
 log4j = "2.8.1"
 
-checkerQual = "4.4.0"
+checkerQual = "4.5.0"
 
 # Tests
 junit = "6.1.3"
