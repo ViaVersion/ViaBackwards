@@ -191,7 +191,9 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
             wrapper.write(Types.FLOAT, 0F); // Power
             wrapper.write(Types.INT, 0); // Block count
             wrapper.write(Types.BOOLEAN, true);
-            wrapper.write(Types.VECTOR3D, impulse); // Player knockback
+            wrapper.write(Types.DOUBLE, impulse.x());
+            wrapper.write(Types.DOUBLE, impulse.y());
+            wrapper.write(Types.DOUBLE, impulse.z());
             wrapper.write(mappedTypes().particle(), airParticle()); // Explosion particle
             wrapper.write(Types.SOUND_EVENT, emptySound()); // Explosion sound
             wrapper.write(Types.VAR_INT, 0); // Block particles
