@@ -67,7 +67,7 @@ public final class BlockPacketRewriter26_4 extends BlockRewriter1_21_5<Clientbou
         final ChunkSection[] sections = chunk.getSections();
         if (wrapper.user().getProtocolInfo().protocolVersion().olderThan(ProtocolVersion.v1_15) && sections.length >= 4) {
             // only do this here, biomes packet gets canceled later on
-            shrinkBiomes1_15(sections);
+            shrinkBiomes1_14(sections);
             return chunk;
         }
         for (final ChunkSection section : sections) {
@@ -93,9 +93,9 @@ public final class BlockPacketRewriter26_4 extends BlockRewriter1_21_5<Clientbou
         return shrunk;
     }
 
-    private static void shrinkBiomes1_15(final ChunkSection[] sections) {
-        // 1.15 needs one row slice, use 16x16 at y=0 to match pre-26.4 behavior. like in vv 26.3->26.4 abuse palette
-        // container to store data in 1.15's layout
+    private static void shrinkBiomes1_14(final ChunkSection[] sections) {
+        // 1.14 needs one row slice, use 16x16 at y=0 to match pre-26.4 behavior. like in vv 26.3->26.4 abuse palette
+        // container to store data in 1.14's layout
         final DataPalette firstRow = sections[0].palette(PaletteType.BIOMES);
         for (int i = 0; i < 4; i++) {
             sections[i].addPalette(PaletteType.BIOMES, new DataPaletteImpl(ChunkSection.BIOME_SIZE, 0));
