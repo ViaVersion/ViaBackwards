@@ -22,6 +22,7 @@ import com.viaversion.viabackwards.protocol.v1_15to1_14_4.Protocol1_15To1_14_4;
 import com.viaversion.viaversion.api.minecraft.chunks.Chunk;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.protocol.remapper.PacketHandlers;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_14;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkType1_15;
@@ -48,18 +49,23 @@ public class BlockItemPacketRewriter1_15 extends BackwardsItemRewriter<Clientbou
             if (chunk.isFullChunk()) {
                 int[] biomeData = chunk.getBiomeData();
                 int[] newBiomeData = new int[256];
-                for (int i = 0; i < 4; ++i) {
-                    for (int j = 0; j < 4; ++j) {
-                        int x = j << 2;
-                        int z = i << 2;
-                        int newIndex = z << 4 | x;
-                        int oldIndex = i << 2 | j;
+                if (wrapper.user().getProtocolInfo().serverProtocolVersion().newerThanOrEqualTo(ProtocolVersion.v26_4)) {
+                    // 26.4 has fully 3D biomes and the rewriter loads the first 2D row in the first 4 sections
+                    System.arraycopy(biomeData, 0, newBiomeData, 0, newBiomeData.length);
+                } else {
+                    for (int i = 0; i < 4; ++i) {
+                        for (int j = 0; j < 4; ++j) {
+                            int x = j << 2;
+                            int z = i << 2;
+                            int newIndex = z << 4 | x;
+                            int oldIndex = i << 2 | j;
 
-                        int biome = biomeData[oldIndex];
-                        for (int k = 0; k < 4; k++) {
-                            int offX = newIndex + (k << 4);
-                            for (int l = 0; l < 4; l++) {
-                                newBiomeData[offX + l] = biome;
+                            int biome = biomeData[oldIndex];
+                            for (int k = 0; k < 4; k++) {
+                                int offX = newIndex + (k << 4);
+                                for (int l = 0; l < 4; l++) {
+                                    newBiomeData[offX + l] = biome;
+                                }
                             }
                         }
                     }

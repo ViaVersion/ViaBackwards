@@ -25,6 +25,7 @@ import com.viaversion.viaversion.api.minecraft.chunks.DataPalette;
 import com.viaversion.viaversion.api.minecraft.chunks.DataPaletteImpl;
 import com.viaversion.viaversion.api.minecraft.chunks.PaletteType;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.chunk.ChunkBiomesType1_21_5;
@@ -63,7 +64,13 @@ public final class BlockPacketRewriter26_4 extends BlockRewriter1_21_5<Clientbou
     @Override
     public Chunk handleChunk1_18(final PacketWrapper wrapper) {
         final Chunk chunk = super.handleChunk1_18(wrapper);
-        for (final ChunkSection section : chunk.getSections()) {
+        final ChunkSection[] sections = chunk.getSections();
+        if (wrapper.user().getProtocolInfo().protocolVersion().olderThan(ProtocolVersion.v1_15) && sections.length >= 4) {
+            // only do this here, biomes packet gets canceled later on
+            shrinkBiomes1_15(sections);
+            return chunk;
+        }
+        for (final ChunkSection section : sections) {
             section.addPalette(PaletteType.BIOMES, shrinkBiomes(section.palette(PaletteType.BIOMES)));
         }
         return chunk;
@@ -84,5 +91,27 @@ public final class BlockPacketRewriter26_4 extends BlockRewriter1_21_5<Clientbou
             }
         }
         return shrunk;
+    }
+
+    private static void shrinkBiomes1_15(final ChunkSection[] sections) {
+        // 1.15 needs one row slice, use 16x16 at y=0 to match pre-26.4 behavior. like in vv 26.3->26.4 abuse palette
+        // container to store data in 1.15's layout
+        final DataPalette firstRow = sections[0].palette(PaletteType.BIOMES);
+        for (int i = 0; i < 4; i++) {
+            sections[i].addPalette(PaletteType.BIOMES, new DataPaletteImpl(ChunkSection.BIOME_SIZE, 0));
+        }
+        for (int i = 4; i < sections.length; i++) {
+            final DataPaletteImpl dummy = new DataPaletteImpl(ChunkSection.BIOME_SIZE, 1);
+            dummy.addId(0);
+            sections[i].addPalette(PaletteType.BIOMES, dummy);
+        }
+        for (int sz = 0; sz < 4; sz++) {
+            final DataPalette palette = sections[sz].palette(PaletteType.BIOMES);
+            for (int pz = 0; pz < 4; pz++) {
+                for (int x = 0; x < 16; x++) {
+                    palette.setIdAt(pz * 16 + x, firstRow.idAt(firstRow.index(x, 0, sz * 4 + pz)));
+                }
+            }
+        }
     }
 }
