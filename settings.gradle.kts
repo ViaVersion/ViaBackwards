@@ -3,14 +3,19 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 dependencyResolutionManagement {
     repositories {
         mavenLocal()
-        mavenCentral()
         maven("https://repo.viaversion.com")
         maven("https://repo.papermc.io/repository/maven-public/")
+        mavenCentral()
     }
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 }
 
 pluginManagement {
+    repositories {
+        // The plugin portal redirects to Maven Central for artifacts hosted there, which keeps rate-limiting actions...
+        maven("https://repo.papermc.io/repository/maven-public/")
+        gradlePluginPortal()
+    }
     // default plugin versions (shadow is defined in build-logic)
     plugins {
         id("net.kyori.blossom") version "2.2.0"
