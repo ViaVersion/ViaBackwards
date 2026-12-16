@@ -70,6 +70,7 @@ import com.viaversion.viabackwards.protocol.v1_9_3to1_9_1.Protocol1_9_3To1_9_1;
 import com.viaversion.viabackwards.protocol.v26_1to1_21_11.Protocol26_1To1_21_11;
 import com.viaversion.viabackwards.protocol.v26_2to26_1.Protocol26_2To26_1;
 import com.viaversion.viabackwards.protocol.v26_3to26_2.Protocol26_3To26_2;
+import com.viaversion.viabackwards.protocol.v26_4_1to26_4.Protocol26_4_1To26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.Protocol26_4To26_3;
 import com.viaversion.viabackwards.utils.VersionInfo;
 import com.viaversion.viaversion.api.Via;
@@ -82,7 +83,7 @@ import java.util.logging.Logger;
 
 public interface ViaBackwardsPlatform {
 
-    String MINIMUM_VV_VERSION = "5.13.0";
+    String MINIMUM_VV_VERSION = "5.13.1";
 
     default void init(final File configFile) {
         init(new ViaBackwardsConfig(configFile, getLogger()));
@@ -171,6 +172,7 @@ public interface ViaBackwardsPlatform {
         protocolManager.registerProtocol(new Protocol26_2To26_1(), ProtocolVersion.v26_1, ProtocolVersion.v26_2);
         protocolManager.registerProtocol(new Protocol26_3To26_2(), ProtocolVersion.v26_2, ProtocolVersion.v26_3);
         protocolManager.registerProtocol(new Protocol26_4To26_3(), ProtocolVersion.v26_3, ProtocolVersion.v26_4);
+        protocolManager.registerProtocol(new Protocol26_4_1To26_4(), ProtocolVersion.v26_4, ProtocolVersion.v26_4_1);
     }
 
     default void enable() {
