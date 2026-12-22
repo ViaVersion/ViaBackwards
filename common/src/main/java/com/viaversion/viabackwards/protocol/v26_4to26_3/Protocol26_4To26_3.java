@@ -140,6 +140,8 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
     protected void registerPackets() {
         super.registerPackets();
 
+        tagRewriter.renameTag(RegistryType.ENTITY, "immune_to_freezing", "freeze_immune_entity_types");
+
         registerClientbound(ClientboundPackets26_4.TRANSFER, this::handleTransfer);
         registerClientbound(ClientboundConfigurationPackets26_4.TRANSFER, this::handleTransfer);
 
