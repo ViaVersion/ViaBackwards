@@ -28,21 +28,25 @@ import com.viaversion.viaversion.api.connection.StorableObject;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
 import com.viaversion.viaversion.api.type.Types;
-import com.viaversion.viaversion.libs.fastutil.objects.Object2ObjectArrayMap;
-import com.viaversion.viaversion.libs.fastutil.objects.Object2ObjectMap;
 import com.viaversion.viaversion.protocols.v1_21_5to1_21_6.packet.ServerboundPackets1_21_6;
 import com.viaversion.viaversion.util.Key;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 public final class ClickEvents implements StorableObject {
 
-    private final Object2ObjectMap<String, CompoundTag> clickEvents = new Object2ObjectArrayMap<>();
+    private static final int MAX_CLICK_EVENTS = 1024;
+
+    private final Map<String, CompoundTag> clickEvents = new LinkedHashMap<>(16, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(final Map.Entry<String, CompoundTag> eldest) {
+            return size() > MAX_CLICK_EVENTS;
+        }
+    };
 
     public String storeClickEvent(final CompoundTag clickEvent) {
         final String id = "vv_" + UUID.randomUUID();
-        if (clickEvents.containsKey(id)) {
-            return storeClickEvent(clickEvent); // Ensure unique ID
-        }
         clickEvents.put(id, clickEvent);
         return id;
     }

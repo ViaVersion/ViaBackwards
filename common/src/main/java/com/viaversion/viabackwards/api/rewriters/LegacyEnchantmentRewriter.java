@@ -144,15 +144,14 @@ public class LegacyEnchantmentRewriter {
         }
 
         if (!storedEnchant && tag.remove(nbtTagName + "|dummyEnchant") != null) {
-            for (CompoundTag enchantment : enchantments.copy()) {
+            // Remove in bulk
+            enchantments.getValue().removeIf(enchantment -> {
                 NumberTag idTag = enchantment.getNumberTag("id");
                 NumberTag levelTag = enchantment.getNumberTag("lvl");
                 short id = idTag != null ? idTag.asShort() : 0;
                 short level = levelTag != null ? levelTag.asShort() : 0;
-                if (id == 0 && level == 0) {
-                    enchantments.remove(enchantment);
-                }
-            }
+                return id == 0 && level == 0;
+            });
 
             Tag hideFlags = tag.remove(nbtTagName + "|oldHideFlags");
             if (hideFlags instanceof IntTag intTag) {
@@ -166,11 +165,12 @@ public class LegacyEnchantmentRewriter {
         // A few null checks just to be safe, though they shouldn't actually be
         ListTag<StringTag> lore = display != null ? display.getListTag("Lore", StringTag.class) : null;
         ListTag<CompoundTag> remappedEnchantments = (ListTag<CompoundTag>) tag.remove(nbtTagName + "|" + key);
-        for (CompoundTag enchantment : remappedEnchantments.copy()) {
+        for (CompoundTag enchantment : remappedEnchantments) {
             enchantments.add(enchantment);
-            if (lore != null && !lore.isEmpty()) {
-                lore.remove(lore.get(0));
-            }
+        }
+        if (lore != null) {
+            // Fast way of clearing the manually added lines at the top
+            lore.getValue().subList(0, Math.min(lore.size(), remappedEnchantments.size())).clear();
         }
         if (lore != null && lore.isEmpty()) {
             display.remove("Lore");

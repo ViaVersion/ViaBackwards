@@ -61,11 +61,14 @@ import com.viaversion.viaversion.util.IdAndData;
 import com.viaversion.viaversion.util.Key;
 import com.viaversion.viaversion.util.Pair;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public class BlockItemPacketRewriter1_13 extends BackwardsItemRewriter<ClientboundPackets1_13, ServerboundPackets1_12_1, Protocol1_13To1_12_2> {
 
@@ -773,12 +776,12 @@ public class BlockItemPacketRewriter1_13 extends BackwardsItemRewriter<Clientbou
             tag.remove(extraNbtTag + "|" + tagName);
             tag.put(tagName, blockTag.copy());
         } else if ((blockTag = tag.getListTag(tagName)) != null) {
-            ListTag<StringTag> newCanPlaceOn = new ListTag<>(StringTag.class);
+            Set<String> newIds = new LinkedHashSet<>(); // Only keep unique new ones
             for (Tag oldTag : blockTag) {
                 Object value = oldTag.getValue();
                 String oldId = Key.stripMinecraftNamespace(value.toString());
-                int key = Ints.tryParse(oldId);
-                String numberConverted = BlockIdData.numberIdToString.get(key);
+                Integer key = Ints.tryParse(oldId);
+                String numberConverted = key != null ? BlockIdData.numberIdToString.get(key.intValue()) : null;
                 if (numberConverted != null) {
                     oldId = numberConverted;
                 }
@@ -786,12 +789,15 @@ public class BlockItemPacketRewriter1_13 extends BackwardsItemRewriter<Clientbou
                 String lowerCaseId = oldId.toLowerCase(Locale.ROOT);
                 String[] newValues = BlockIdData.blockIdMapping.get(lowerCaseId);
                 if (newValues != null) {
-                    for (String newValue : newValues) {
-                        newCanPlaceOn.add(new StringTag(newValue));
-                    }
+                    Collections.addAll(newIds, newValues);
                 } else {
-                    newCanPlaceOn.add(new StringTag(lowerCaseId));
+                    newIds.add(lowerCaseId);
                 }
+            }
+
+            ListTag<StringTag> newCanPlaceOn = new ListTag<>(StringTag.class);
+            for (String newId : newIds) {
+                newCanPlaceOn.add(new StringTag(newId));
             }
             tag.put(tagName, newCanPlaceOn);
         }
