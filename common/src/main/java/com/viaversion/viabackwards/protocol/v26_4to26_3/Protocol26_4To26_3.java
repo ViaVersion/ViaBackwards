@@ -328,6 +328,11 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
 
             // Send the acknowledgement before outbound compression is applied
             storables.setPendingOutboundCompression(false);
+
+            // The base protocol has already switched the connection to CONFIGURATION.
+            // Restore the packet type so sendToServer uses the LOGIN state, otherwise
+            // the acknowledgement (0x03) is interpreted as FINISH_CONFIGURATION (0x03).
+            wrapper.setPacketType(ServerboundLoginPackets.LOGIN_ACKNOWLEDGED);
             wrapper.sendToServer(Protocol26_4To26_3.class);
             wrapper.cancel();
 
