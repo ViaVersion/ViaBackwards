@@ -48,6 +48,7 @@ public final class MannequinData implements StorableObject {
     private final List<EntityData> entityData = new ArrayList<>();
     private final Map<Byte, Item> itemMap = new HashMap<>();
     private Tag displayName;
+    private boolean customNameVisible;
 
     public MannequinData(final UUID uuid, final String name) {
         this.uuid = uuid;
@@ -119,6 +120,14 @@ public final class MannequinData implements StorableObject {
 
     public Tag displayName() {
         return displayName;
+    }
+
+    public void setCustomNameVisible(final boolean customNameVisible) {
+        this.customNameVisible = customNameVisible;
+    }
+
+    public boolean customNameVisible() {
+        return customNameVisible;
     }
 
     public void setEquipment(byte slot, Item item) {

@@ -112,8 +112,8 @@ public final class Protocol26_2To26_1 extends BackwardsProtocol<ClientboundPacke
             if (action == 0 || action == 2) {
                 translatableRewriter.passthroughAndProcess(wrapper); // Display name
 
-                final Tag prefix = wrapper.read(Types.TAG);
-                final Tag suffix = wrapper.read(Types.TAG);
+                final Tag prefix = wrapper.read(Types.TRUSTED_TAG);
+                final Tag suffix = wrapper.read(Types.TRUSTED_TAG);
                 translatableRewriter.processTag(wrapper.user(), prefix);
                 translatableRewriter.processTag(wrapper.user(), suffix);
                 final int nametagVisibility = wrapper.read(Types.VAR_INT);
@@ -125,8 +125,8 @@ public final class Protocol26_2To26_1 extends BackwardsProtocol<ClientboundPacke
                 wrapper.write(Types.VAR_INT, nametagVisibility);
                 wrapper.write(Types.VAR_INT, collisionRule);
                 wrapper.write(Types.VAR_INT, color != null ? color : WHITE_TEAM_COLOR);
-                wrapper.write(Types.TAG, prefix);
-                wrapper.write(Types.TAG, suffix);
+                wrapper.write(Types.TRUSTED_TAG, prefix);
+                wrapper.write(Types.TRUSTED_TAG, suffix);
             }
         });
 

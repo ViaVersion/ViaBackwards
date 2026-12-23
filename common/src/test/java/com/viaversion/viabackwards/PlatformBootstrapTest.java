@@ -30,16 +30,25 @@ import org.junit.jupiter.api.io.TempDir;
 final class PlatformBootstrapTest {
 
     @Test
-    void platformLoads(@TempDir final File dataFolder) throws InterruptedException {
-        ViaManagerImpl.initAndLoad(new TestViaVersionPlatform(), new NoopInjector(), new ViaCommandHandler(false), ViaPlatformLoader.NOOP);
-        new TestViaBackwardsPlatform(dataFolder).init(new File(dataFolder, "config.yml"));
-
+    void platformLoads(@TempDir final File dataFolder) {
         try {
-            while (!Via.getManager().getProtocolManager().checkForMappingCompletion(true)) {
-                Thread.sleep(100);
-            }
+            ViaManagerImpl.initAndLoad(new TestViaVersionPlatform(), new NoopInjector(), new ViaCommandHandler(false), ViaPlatformLoader.NOOP, () -> {
+                new TestViaBackwardsPlatform(dataFolder).init(new File(dataFolder, "config.yml"));
+                awaitMappings();
+            });
         } catch (final CompletionException e) {
             throw new AssertionError("Protocol or mapping loading failed", e.getCause());
+        }
+    }
+
+    private static void awaitMappings() {
+        while (!Via.getManager().getProtocolManager().checkForMappingCompletion(true)) {
+            try {
+                Thread.sleep(100);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
         }
     }
 }

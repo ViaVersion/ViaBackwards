@@ -19,6 +19,8 @@ package com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.tracker;
 
 import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.Protocol1_21_9To1_21_7;
 import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.storage.MannequinData;
+import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.storage.MannequinTeamStorage;
+import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.storage.ProtocolStorables1_21_9;
 import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.data.entity.TrackedEntity;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
@@ -31,8 +33,11 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class EntityTracker1_21_9 extends EntityTrackerBase {
 
-    public EntityTracker1_21_9(final UserConnection connection, @Nullable final EntityType playerType) {
+    private final Protocol1_21_9To1_21_7 protocol;
+
+    public EntityTracker1_21_9(final Protocol1_21_9To1_21_7 protocol, final UserConnection connection, @Nullable final EntityType playerType) {
         super(connection, playerType);
+        this.protocol = protocol;
     }
 
     @Override
@@ -44,9 +49,22 @@ public final class EntityTracker1_21_9 extends EntityTrackerBase {
         return entity;
     }
 
+    @Override
+    public void clear() {
+        super.clear();
+        mannequinTeamStorage().clear();
+    }
+
+    private MannequinTeamStorage mannequinTeamStorage() {
+        final ProtocolStorables1_21_9 storables = user().storables(protocol);
+        return storables.mannequinTeamStorage();
+    }
+
     public void sendRemovePacket(final TrackedEntity entity) {
         final MannequinData trackedEntityId = entity.get(MannequinData.class);
         if (trackedEntityId != null) {
+            mannequinTeamStorage().removeMannequin(trackedEntityId);
+
             final PacketWrapper playerInfoRemove = PacketWrapper.create(ClientboundPackets1_21_6.PLAYER_INFO_REMOVE, user());
             playerInfoRemove.write(Types.UUID_ARRAY, new UUID[]{trackedEntityId.uuid()});
             playerInfoRemove.send(Protocol1_21_9To1_21_7.class);

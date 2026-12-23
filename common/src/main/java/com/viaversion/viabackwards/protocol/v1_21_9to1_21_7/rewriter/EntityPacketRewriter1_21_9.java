@@ -18,11 +18,14 @@
 package com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.rewriter;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.ListTag;
 import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viabackwards.api.rewriters.EntityRewriter;
 import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.Protocol1_21_9To1_21_7;
 import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.storage.MannequinData;
+import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.storage.MannequinTeamStorage;
+import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.storage.MannequinTeamStorage.TeamSettings;
 import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.storage.PlayerRotationStorage;
 import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.storage.ProtocolStorables1_21_9;
 import com.viaversion.viabackwards.protocol.v1_21_9to1_21_7.tracker.EntityTracker1_21_9;
@@ -95,6 +98,8 @@ public final class EntityPacketRewriter1_21_9 extends EntityRewriter<Clientbound
                 final TrackedEntity trackedEntity = tracker(wrapper.user()).entity(entityId);
 
                 trackedEntity.put(mannequinData);
+                final ProtocolStorables1_21_9 storables = wrapper.user().storables(protocol);
+                storables.mannequinTeamStorage().addMannequin(mannequinData);
                 sendInitialPlayerInfoUpdate(wrapper.user(), mannequinData, new GameProfile.Property[0]);
 
                 mannequinData.setPosition(x, y, z);
@@ -155,6 +160,38 @@ public final class EntityPacketRewriter1_21_9 extends EntityRewriter<Clientbound
                     mannequinData.setEquipment((byte) (slot & 0x7F), item);
                 }
             } while (slot < 0);
+        });
+
+        protocol.appendClientbound(ClientboundPackets1_21_9.SET_PLAYER_TEAM, wrapper -> {
+            final String team = wrapper.get(Types.STRING, 0);
+            final byte action = wrapper.get(Types.BYTE, 0);
+            final ProtocolStorables1_21_9 storables = wrapper.user().storables(protocol);
+            final MannequinTeamStorage storage = storables.mannequinTeamStorage();
+            if (action == 0 || action == 2) {
+                storage.updateTeam(team, new TeamSettings(
+                    wrapper.get(Types.BYTE, 1),
+                    wrapper.get(Types.VAR_INT, 0),
+                    wrapper.get(Types.VAR_INT, 1),
+                    wrapper.get(Types.VAR_INT, 2),
+                    wrapper.get(Types.TRUSTED_TAG, 1).copy(),
+                    wrapper.get(Types.TRUSTED_TAG, 2).copy()
+                ));
+            }
+
+            final List<MannequinData> changedMannequins = switch (action) {
+                case 0 -> {
+                    storage.addEntries(team, wrapper.passthrough(Types.STRING_ARRAY));
+                    yield storage.mannequinsIn(team);
+                }
+                case 1 -> storage.removeTeam(team);
+                case 2 -> storage.mannequinsIn(team);
+                case 3 -> storage.addEntries(team, wrapper.passthrough(Types.STRING_ARRAY));
+                case 4 -> storage.removeEntries(team, wrapper.passthrough(Types.STRING_ARRAY));
+                default -> List.of();
+            };
+            for (final MannequinData mannequinData : changedMannequins) {
+                sendMannequinTeam(wrapper.user(), mannequinData);
+            }
         });
 
         // Back to more non-mannequin things
@@ -276,7 +313,7 @@ public final class EntityPacketRewriter1_21_9 extends EntityRewriter<Clientbound
         playerInfo.write(Types.BOOLEAN, true); // Show hat
         playerInfo.send(Protocol1_21_9To1_21_7.class);
 
-        sendPlayerTeamDisplayName(connection, mannequinData, mannequinData.displayName());
+        sendMannequinTeam(connection, mannequinData);
     }
 
     private void sendPlayerInfoDisplayNameUpdate(final UserConnection connection, final MannequinData mannequinData, @Nullable final Tag displayName) {
@@ -289,27 +326,40 @@ public final class EntityPacketRewriter1_21_9 extends EntityRewriter<Clientbound
         playerInfo.write(Types.TRUSTED_OPTIONAL_TAG, displayName);
         playerInfo.send(Protocol1_21_9To1_21_7.class);
 
-        sendPlayerTeamDisplayName(connection, mannequinData, displayName);
+        sendMannequinTeam(connection, mannequinData);
     }
 
-    private void sendPlayerTeamDisplayName(final UserConnection connection, final MannequinData mannequinData, final Tag displayName) {
-        // Send the display name as a team prefix
-        final Tag nonNullDisplayName = displayName != null ? displayName : new StringTag("Mannequin");
+    private void sendMannequinTeam(final UserConnection connection, final MannequinData mannequinData) {
+        // Keep mannequins in individual teams with the display name sent as part of the prefix.
+        // If the server already put it into a team, copy over that team's data
+        final ProtocolStorables1_21_9 storables = connection.storables(protocol);
+        final TeamSettings settings = storables.mannequinTeamStorage().settings(mannequinData);
+        // Clients before 1.19.3 always show the entry in the tab list, so only use the fallback name if it is visible
+        final Tag name = mannequinData.displayName() != null ? mannequinData.displayName() : new StringTag(mannequinData.customNameVisible() ? "Mannequin" : "");
+
         final PacketWrapper addTeam = PacketWrapper.create(ClientboundPackets1_21_6.SET_PLAYER_TEAM, connection);
         addTeam.write(Types.STRING, mannequinData.name());
         addTeam.write(Types.BYTE, mannequinData.hasTeam() ? (byte) 2 : 0); // Mode
-        addTeam.write(Types.TRUSTED_TAG, nonNullDisplayName); // Display Name
-        addTeam.write(Types.BYTE, (byte) 0); // Flags
-        addTeam.write(Types.VAR_INT, 0); // Nametag visibility
-        addTeam.write(Types.VAR_INT, 0); // Collision rule
-        addTeam.write(Types.VAR_INT, 15); // Color
-        addTeam.write(Types.TRUSTED_TAG, nonNullDisplayName); // Prefix
-        addTeam.write(Types.TRUSTED_TAG, new StringTag("")); // Suffix
+        addTeam.write(Types.TRUSTED_TAG, name.copy()); // Display Name
+        addTeam.write(Types.BYTE, settings.flags());
+        addTeam.write(Types.VAR_INT, mannequinData.customNameVisible() ? settings.nametagVisibility() : 1); // Nametag visibility, 1 = never
+        addTeam.write(Types.VAR_INT, settings.collisionRule());
+        addTeam.write(Types.VAR_INT, settings.color());
+        addTeam.write(Types.TRUSTED_TAG, joinComponents(settings.prefix(), name)); // Prefix
+        addTeam.write(Types.TRUSTED_TAG, settings.suffix().copy()); // Suffix
         if (!mannequinData.hasTeam()) {
             addTeam.write(Types.STRING_ARRAY, new String[]{mannequinData.name()});
             mannequinData.setHasTeam(true);
         }
         addTeam.send(Protocol1_21_9To1_21_7.class);
+    }
+
+    private Tag joinComponents(final Tag first, final Tag second) {
+        // Use an empty parent so the style of the first component isn't inherited by the second
+        final CompoundTag joined = new CompoundTag();
+        joined.putString("text", "");
+        joined.put("extra", ListTag.of(List.of(first.copy(), second.copy())));
+        return joined;
     }
 
     private String randomHackyEmptyName() {
@@ -386,8 +436,12 @@ public final class EntityPacketRewriter1_21_9 extends EntityRewriter<Clientbound
             if (event.index() == 2) { // Display name
                 final Tag displayName = data.value();
                 final MannequinData mannequinData = event.trackedEntity().get(MannequinData.class);
-                mannequinData.setDisplayName(displayName);
+                mannequinData.setDisplayName(displayName != null ? displayName.copy() : null);
                 sendPlayerInfoDisplayNameUpdate(event.user(), mannequinData, displayName);
+            } else if (event.index() == 3) { // Display name visibility
+                final MannequinData mannequinData = event.trackedEntity().get(MannequinData.class);
+                mannequinData.setCustomNameVisible(data.value());
+                sendMannequinTeam(event.user(), mannequinData);
             } else if (event.index() == 17) { // Profile
                 ProtocolStorables1_21_9 storables = event.user().storables(protocol);
                 final boolean isBundling = storables.bundleStateTracker().isBundling();

@@ -193,7 +193,7 @@ public final class Protocol1_21_9To1_21_7 extends BackwardsProtocol<ClientboundP
 
     @Override
     public void init(final UserConnection connection) {
-        addEntityTracker(connection, new EntityTracker1_21_9(connection, EntityTypes1_21_9.PLAYER));
+        addEntityTracker(connection, new EntityTracker1_21_9(this, connection, EntityTypes1_21_9.PLAYER));
         connection.storables(this).setItemHasher(new ItemHasherBase(this, connection));
     }
 
