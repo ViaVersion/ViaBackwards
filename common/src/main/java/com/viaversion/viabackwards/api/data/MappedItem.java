@@ -26,6 +26,7 @@ public class MappedItem {
 
     private final int id;
     private final String jsonName;
+    private final String translatableJsonName;
     private final Tag tagName;
     private final int customModelData;
 
@@ -34,6 +35,7 @@ public class MappedItem {
         identifier = Key.stripMinecraftNamespace(identifier);
         final String translateKey = "vb.item." + identifier;
         this.jsonName = itemJsonName(fallbackName);
+        this.translatableJsonName = itemTranslatableJsonName(translateKey, fallbackName);
         this.tagName = itemTagName(translateKey, fallbackName);
         this.customModelData = customModelData;
     }
@@ -44,6 +46,12 @@ public class MappedItem {
         return """
             {"italic":false,"color":"white","text":%s}
             """.formatted(new JsonPrimitive(name).toString());
+    }
+
+    private static String itemTranslatableJsonName(final String translateKey, final String fallbackName) {
+        return """
+            {"italic":false,"color":"white","translate":%s,"fallback":%s}
+            """.formatted(new JsonPrimitive(translateKey).toString(), new JsonPrimitive(fallbackName).toString());
     }
 
     private static Tag itemTagName(final String translateKey, final String fallbackName) {
@@ -62,6 +70,15 @@ public class MappedItem {
 
     public String jsonName() {
         return jsonName;
+    }
+
+    /**
+     * Returns the json name with a translation key and the name as its fallback, only valid for 1.19.4+ clients.
+     *
+     * @return translatable json name with fallback
+     */
+    public String translatableJsonName() {
+        return translatableJsonName;
     }
 
     public Tag tagName() {

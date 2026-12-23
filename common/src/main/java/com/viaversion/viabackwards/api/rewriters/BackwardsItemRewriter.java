@@ -32,6 +32,7 @@ import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.item.Item;
 import com.viaversion.viaversion.api.protocol.packet.ClientboundPacketType;
 import com.viaversion.viaversion.api.protocol.packet.ServerboundPacketType;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Type;
 import com.viaversion.viaversion.libs.gson.JsonElement;
 import java.util.List;
@@ -124,7 +125,9 @@ public class BackwardsItemRewriter<C extends ClientboundPacketType, S extends Se
             item.tag().put("display", display = new CompoundTag());
         }
         if (!display.contains("Name")) {
-            display.put("Name", new StringTag(data.jsonName()));
+            // Let resource packs translate the name
+            final boolean translatable = connection != null && connection.getProtocolInfo().protocolVersion().newerThanOrEqualTo(ProtocolVersion.v1_19_4);
+            display.put("Name", new StringTag(translatable ? data.translatableJsonName() : data.jsonName()));
             display.put(nbtTagName("customName"), new ByteTag(false));
         }
         return item;
