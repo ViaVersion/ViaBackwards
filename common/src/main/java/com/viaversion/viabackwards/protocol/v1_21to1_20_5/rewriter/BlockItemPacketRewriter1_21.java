@@ -283,7 +283,7 @@ public final class BlockItemPacketRewriter1_21 extends BackwardsFullStructuredIt
         }
 
         final AttributeModifiers1_21 attributeModifiers = data.get(StructuredDataKey.ATTRIBUTE_MODIFIERS1_21);
-        if (attributeModifiers != null) {
+        if (attributeModifiers != null && attributeModifiers.modifiers().length != 0) {
             final ListTag<StringTag> attributeIds = new ListTag<>(StringTag.class);
             for (final AttributeModifier modifier : attributeModifiers.modifiers()) {
                 attributeIds.add(new StringTag(modifier.modifier().id()));
