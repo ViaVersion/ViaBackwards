@@ -46,6 +46,7 @@ import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
 import com.viaversion.viaversion.api.minecraft.item.HashedItem;
 import com.viaversion.viaversion.api.minecraft.item.HashedStructuredItem;
 import com.viaversion.viaversion.api.minecraft.item.Item;
+import com.viaversion.viaversion.api.minecraft.item.data.AttributeModifiers1_21;
 import com.viaversion.viaversion.api.minecraft.item.data.BlocksAttacks;
 import com.viaversion.viaversion.api.minecraft.item.data.BlocksAttacks.DamageReduction;
 import com.viaversion.viaversion.api.minecraft.item.data.BlocksAttacks.ItemDamageFunction;
@@ -447,6 +448,14 @@ public final class BlockItemPacketRewriter1_21_5 extends BackwardsStructuredItem
         final TooltipDisplay tooltipDisplay = dataContainer.get(StructuredDataKey.TOOLTIP_DISPLAY1_21_5);
         if (tooltipDisplay != null) {
             backupTag.put("hidden_components", new IntArrayTag(tooltipDisplay.hiddenComponents().toIntArray()));
+
+            // Default modifiers can only be hidden through the component itself.
+            // On some versions this will technically override default attributes, but in those older versions they're only uses for tooltips
+            final int attributeModifiersId = protocol.getMappingData().getDataComponentSerializerMappings().id(StructuredDataKey.ATTRIBUTE_MODIFIERS1_21_5.identifier());
+            if (tooltipDisplay.hiddenComponents().contains(attributeModifiersId) && !dataContainer.has(StructuredDataKey.ATTRIBUTE_MODIFIERS1_21_5)) {
+                dataContainer.set(StructuredDataKey.ATTRIBUTE_MODIFIERS1_21_5, new AttributeModifiers1_21(new AttributeModifiers1_21.AttributeModifier[0], false));
+                backupTag.putBoolean("hidden_attribute_modifiers", true);
+            }
         }
 
         final TropicalFishPattern tropicalFishPattern = dataContainer.get(StructuredDataKey.TROPICAL_FISH_PATTERN);
@@ -527,6 +536,10 @@ public final class BlockItemPacketRewriter1_21_5 extends BackwardsStructuredItem
         final IntArrayTag hiddenComponentsTag = backupTag.getIntArrayTag("hidden_components");
         if (hiddenComponentsTag != null) {
             data.set(StructuredDataKey.TOOLTIP_DISPLAY1_21_5, new TooltipDisplay(data.has(StructuredDataKey.HIDE_TOOLTIP), new IntLinkedOpenHashSet(hiddenComponentsTag.getValue())));
+        }
+
+        if (backupTag.getBoolean("hidden_attribute_modifiers")) {
+            data.remove(StructuredDataKey.ATTRIBUTE_MODIFIERS1_21);
         }
 
         if (backupTag.contains("tool")) {
