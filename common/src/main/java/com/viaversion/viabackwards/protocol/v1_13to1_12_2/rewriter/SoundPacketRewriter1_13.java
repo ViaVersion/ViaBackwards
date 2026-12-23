@@ -57,9 +57,9 @@ public class SoundPacketRewriter1_13 extends RewriterBase<Protocol1_13To1_12_2> 
             String sound;
             if ((flags & 0x02) != 0) {
                 String newSound = wrapper.read(Types.STRING);
-                sound = protocol.getMappingData().getMappedNamedSound(newSound);
-                if (sound == null) {
-                    sound = "";
+                sound = NamedSoundMappings1_12_2.getOldId(newSound);
+                if (sound == null && (sound = protocol.getMappingData().getMappedNamedSound(newSound)) == null) {
+                    sound = newSound; // Keep custom sounds. An empty name would stop every sound of the sound source
                 }
             } else {
                 sound = "";
