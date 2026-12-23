@@ -347,7 +347,10 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
 
             // Player input no longer sets the sneaking state on the server
             // Send the change separately if needed (= when in a vehicle and player commands aren't sent by the old client)
-            sendSneakingPlayerCommand(wrapper, sneaking);
+            // The client keeps sending inputs until it has handled its dismount, don't let those set the state again
+            if (wrapper.user().<BackwardsStorables1_21_2>storables(protocol).clientVehicleStorage() != null) {
+                sendSneakingPlayerCommand(wrapper, sneaking);
+            }
         });
 
         protocol.registerServerbound(ServerboundPackets1_20_5.MOVE_PLAYER_POS, wrapper -> {
