@@ -20,6 +20,7 @@ package com.viaversion.viabackwards.protocol.v26_3to26_2.rewriter;
 import com.viaversion.viabackwards.api.rewriters.EntityRewriter;
 import com.viaversion.viabackwards.protocol.v26_3to26_2.Protocol26_3To26_2;
 import com.viaversion.viabackwards.protocol.v26_3to26_2.storage.ProtocolStorables26_3;
+import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.minecraft.entities.EntityType;
 import com.viaversion.viaversion.api.minecraft.entities.EntityTypes26_3;
 import com.viaversion.viaversion.api.data.entity.TrackedEntity;
@@ -28,6 +29,7 @@ import com.viaversion.viaversion.api.minecraft.entitydata.EntityData;
 import com.viaversion.viaversion.api.minecraft.entitydata.types.EntityDataTypes26_1;
 import com.viaversion.viaversion.api.minecraft.item.data.SwingAnimation;
 import com.viaversion.viaversion.api.protocol.packet.PacketWrapper;
+import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
 import com.viaversion.viaversion.api.type.Types;
 import com.viaversion.viaversion.api.type.types.version.VersionedTypes;
 import com.viaversion.viaversion.protocols.v1_21_11to26_1.packet.ClientboundPackets26_1;
@@ -161,10 +163,27 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
             wrapper.write(Types.UNSIGNED_BYTE, (short) (hand == 0 ? 0 : 3));
         });
 
+        protocol.registerClientbound(ClientboundPackets26_3.PLAYER_POSITION, wrapper -> {
+            // 1.21.2 and 1.21.3 clients send the pos_rot before the confirmation instead of after it
+            final UserConnection connection = wrapper.user();
+            if (connection.getProtocolInfo().protocolVersion().equals(ProtocolVersion.v1_21_2)) {
+                connection.<ProtocolStorables26_3>storables(protocol).addPendingTeleport();
+            }
+        });
         protocol.registerServerbound(ServerboundPackets26_1.ACCEPT_TELEPORTATION, wrapper -> {
             final int id = wrapper.passthrough(Types.VAR_INT);
 
             final ProtocolStorables26_3 storables = wrapper.user().storables(protocol);
+            final ProtocolStorables26_3.TeleportPosition teleportPosition = storables.removePendingTeleport();
+            if (teleportPosition != null) {
+                wrapper.write(Types.DOUBLE, teleportPosition.x());
+                wrapper.write(Types.DOUBLE, teleportPosition.y());
+                wrapper.write(Types.DOUBLE, teleportPosition.z());
+                wrapper.write(Types.FLOAT, teleportPosition.yRot());
+                wrapper.write(Types.FLOAT, teleportPosition.xRot());
+                return;
+            }
+
             storables.setCurrentTeleportId(id);
 
             // Send once the pos_rot followup arrives, which the client should always send right after
@@ -182,6 +201,15 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
                 wrapper.passthrough(Types.FLOAT); // X Rot
                 wrapper.read(Types.UNSIGNED_BYTE); // Data
                 storables.setCurrentTeleportId(null);
+            } else if (storables.hasPendingTeleport()) {
+                // The server ignores positions until the confirmation, only keep it for that
+                final double x = wrapper.read(Types.DOUBLE);
+                final double y = wrapper.read(Types.DOUBLE);
+                final double z = wrapper.read(Types.DOUBLE);
+                final float yRot = wrapper.passthrough(Types.FLOAT);
+                final float xRot = wrapper.passthrough(Types.FLOAT);
+                storables.setTeleportPosition(new ProtocolStorables26_3.TeleportPosition(x, y, z, yRot, xRot));
+                wrapper.setPacketType(ServerboundPackets26_3.MOVE_PLAYER_ROT);
             }
         });
 

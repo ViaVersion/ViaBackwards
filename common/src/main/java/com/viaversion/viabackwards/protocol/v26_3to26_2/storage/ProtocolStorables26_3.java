@@ -23,6 +23,8 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public final class ProtocolStorables26_3 extends ProtocolStorablesBase {
 
     private Integer currentTeleportId;
+    private int pendingTeleports;
+    private TeleportPosition teleportPosition;
     private int brewingStandContainerId = -1;
 
     public @Nullable Integer currentTeleportId() {
@@ -33,11 +35,36 @@ public final class ProtocolStorables26_3 extends ProtocolStorablesBase {
         this.currentTeleportId = currentTeleportId;
     }
 
+    public void addPendingTeleport() {
+        pendingTeleports++;
+    }
+
+    public boolean hasPendingTeleport() {
+        return pendingTeleports > 0;
+    }
+
+    public void setTeleportPosition(final TeleportPosition teleportPosition) {
+        this.teleportPosition = teleportPosition;
+    }
+
+    public @Nullable TeleportPosition removePendingTeleport() {
+        if (pendingTeleports > 0) {
+            pendingTeleports--;
+        }
+
+        final TeleportPosition teleportPosition = this.teleportPosition;
+        this.teleportPosition = null;
+        return teleportPosition;
+    }
+
     public int brewingStandContainerId() {
         return brewingStandContainerId;
     }
 
     public void setBrewingStandContainerId(final int brewingStandContainerId) {
         this.brewingStandContainerId = brewingStandContainerId;
+    }
+
+    public record TeleportPosition(double x, double y, double z, float yRot, float xRot) {
     }
 }
