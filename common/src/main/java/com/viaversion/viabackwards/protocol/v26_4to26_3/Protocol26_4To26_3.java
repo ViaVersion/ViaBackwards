@@ -25,7 +25,6 @@ import com.viaversion.viabackwards.api.rewriters.BackwardsRegistryRewriter;
 import com.viaversion.viabackwards.api.rewriters.text.NBTComponentRewriter;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockItemPacketRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockPacketRewriter26_4;
-import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.ComponentRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.EntityPacketRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.ParticleRewriter26_4;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.storage.ProtocolStorables26_4;
@@ -101,7 +100,7 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
     private final EntityPacketRewriter26_4 entityRewriter = new EntityPacketRewriter26_4(this);
     private final BlockItemPacketRewriter26_4 itemRewriter = new BlockItemPacketRewriter26_4(this);
     private final ParticleRewriter<ClientboundPacket26_4> particleRewriter = new ParticleRewriter26_4(this);
-    private final NBTComponentRewriter<ClientboundPacket26_4> translatableRewriter = new ComponentRewriter26_4(this);
+    private final NBTComponentRewriter<ClientboundPacket26_4> translatableRewriter = new NBTComponentRewriter<>(this);
     private final TagRewriter<ClientboundPacket26_4> tagRewriter = new TagRewriter<>(this) {
         @Override
         public void handle(final PacketWrapper wrapper, final RegistryType registryType) {

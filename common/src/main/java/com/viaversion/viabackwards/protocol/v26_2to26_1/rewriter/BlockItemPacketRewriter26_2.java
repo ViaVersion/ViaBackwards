@@ -122,7 +122,7 @@ public final class BlockItemPacketRewriter26_2 extends BackwardsStructuredItemRe
     @Override
     protected void handleItemDataComponentsToClient(final UserConnection connection, final Item item, final StructuredDataContainer container) {
         super.handleItemDataComponentsToClient(connection, item, container);
-        downgradeData(protocol.types().structuredDataKeys(), container);
+        downgradeData(container);
     }
 
     @Override

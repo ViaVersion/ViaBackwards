@@ -456,10 +456,23 @@ public final class BlockItemPacketRewriter1_21_2 extends BackwardsFullStructured
     }
 
     @Override
-    public Item handleItemToClient(final UserConnection connection, Item item) {
-        item = super.handleItemToClient(connection, item);
+    protected void handleItemDataComponentsToClient(final UserConnection connection, final Item item, final StructuredDataContainer container) {
+        super.handleItemDataComponentsToClient(connection, item, container);
         downgradeItemData(item);
-        return item;
+    }
+
+    @Override
+    protected void handleItemDataComponentsToServer(final UserConnection connection, final Item item, final StructuredDataContainer container) {
+        super.handleItemDataComponentsToServer(connection, item, container);
+
+        // Handle food properties item manually here - the only protocol that has it
+        // The other way around it's handled by the super handleItemToClient method
+        final FoodProperties1_20_5 food = container.get(StructuredDataKey.FOOD1_21);
+        if (food != null && food.usingConvertsTo() != null) {
+            this.handleItemToServer(connection, food.usingConvertsTo());
+        }
+
+        updateItemData(item);
     }
 
     @Override
@@ -472,19 +485,11 @@ public final class BlockItemPacketRewriter1_21_2 extends BackwardsFullStructured
     public Item handleItemToServer(final UserConnection connection, Item item) {
         item = super.handleItemToServer(connection, item);
 
-        // Handle food properties item manually here - the only protocol that has it
-        // The other way around it's handled by the super handleItemToClient method
-        final StructuredDataContainer data = item.dataContainer();
-        final FoodProperties1_20_5 food = data.get(StructuredDataKey.FOOD1_21);
-        if (food != null && food.usingConvertsTo() != null) {
-            this.handleItemToServer(connection, food.usingConvertsTo());
-        }
-
-        updateItemData(item);
         restoreInconvertibleData(item);
 
         // Enchantments with level 0 are not supported anymore, if an older client for some reason sends it (for example
         // using stored items in the hotbar lists), we need to remove it.
+        final StructuredDataContainer data = item.dataContainer();
         final Enchantments enchantments = data.get(StructuredDataKey.ENCHANTMENTS1_20_5);
         if (enchantments != null) {
             // The enchantments might be used to create a glint, set glint override to true if the enchantments are empty after filtering

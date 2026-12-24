@@ -109,12 +109,10 @@ public final class ComponentRewriter1_21_5 extends NBTComponentRewriter<Clientbo
             contents.put("id", idTag);
         }
 
-        final CompoundTag componentsTag = hoverEventTag.getCompoundTag("components");
-        handleShowItem(connection, contents, componentsTag);
-        if (componentsTag != null) {
-            hoverEventTag.remove("components");
+        if (hoverEventTag.remove("components") instanceof CompoundTag componentsTag) {
             contents.put("components", componentsTag);
         }
+        handleShowItem(connection, contents);
     }
 
     @Override
@@ -126,8 +124,6 @@ public final class ComponentRewriter1_21_5 extends NBTComponentRewriter<Clientbo
 
         insertUglyJson(componentsTag, connection);
         updateDataComponents(componentsTag);
-
-        removeDataComponents(componentsTag, BlockItemPacketRewriter1_21_5.NEW_DATA_TO_REMOVE);
     }
 
     private void updateDataComponents(final CompoundTag componentsTag) {
@@ -149,9 +145,10 @@ public final class ComponentRewriter1_21_5 extends NBTComponentRewriter<Clientbo
         final ListTag<CompoundTag> attributeModifiers = getNamespacedCompoundTagList(componentsTag, "attribute_modifiers");
         if (attributeModifiers != null) {
             removeNamespaced(componentsTag, "attribute_modifiers");
+            attributeModifiers.getValue().removeIf(modifier -> "saddle".equals(modifier.getString("slot"))); // Unknown slots fail to decode
             final CompoundTag attributesParent = new CompoundTag();
             attributesParent.put("modifiers", attributeModifiers);
-            attributesParent.putBoolean("show_in_tooltip", hiddenComponents.contains("attribute_modifiers"));
+            attributesParent.putBoolean("show_in_tooltip", !hiddenComponents.contains("attribute_modifiers"));
             componentsTag.put("attribute_modifiers", attributesParent);
         }
 
@@ -160,7 +157,6 @@ public final class ComponentRewriter1_21_5 extends NBTComponentRewriter<Clientbo
             removeNamespaced(componentsTag, "dyed_color");
             final CompoundTag dyedColorParent = new CompoundTag();
             dyedColorParent.put("rgb", dyedColor);
-            dyedColorParent.putBoolean("show_in_tooltip", hiddenComponents.contains("dyed_color"));
             componentsTag.put("dyed_color", dyedColorParent);
         }
 

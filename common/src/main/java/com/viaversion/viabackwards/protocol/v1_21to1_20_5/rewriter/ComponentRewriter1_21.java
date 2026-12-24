@@ -23,8 +23,8 @@ import com.viaversion.nbt.tag.ListTag;
 import com.viaversion.viabackwards.api.rewriters.text.JsonNBTComponentRewriter;
 import com.viaversion.viabackwards.protocol.v1_21to1_20_5.Protocol1_21To1_20_5;
 import com.viaversion.viaversion.api.connection.UserConnection;
-import com.viaversion.viaversion.api.minecraft.data.StructuredDataKey;
 import com.viaversion.viaversion.protocols.v1_20_3to1_20_5.data.Attributes1_20_5;
+import com.viaversion.viaversion.protocols.v1_20_3to1_20_5.data.Enchantments1_20_5;
 import com.viaversion.viaversion.protocols.v1_20_5to1_21.Protocol1_20_5To1_21;
 import com.viaversion.viaversion.protocols.v1_20_5to1_21.data.AttributeModifierMappings1_21;
 import com.viaversion.viaversion.protocols.v1_20_5to1_21.packet.ClientboundPacket1_21;
@@ -33,6 +33,7 @@ import com.viaversion.viaversion.util.SerializerVersion;
 import com.viaversion.viaversion.util.TagUtil;
 import com.viaversion.viaversion.util.UUIDUtil;
 import java.util.UUID;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 public final class ComponentRewriter1_21 extends JsonNBTComponentRewriter<ClientboundPacket1_21> {
 
@@ -69,8 +70,18 @@ public final class ComponentRewriter1_21 extends JsonNBTComponentRewriter<Client
     protected void handleShowItem(final UserConnection connection, final CompoundTag itemTag, final CompoundTag componentsTag) {
         super.handleShowItem(connection, itemTag, componentsTag);
         if (componentsTag != null) {
-            removeDataComponents(componentsTag, StructuredDataKey.JUKEBOX_PLAYABLE1_21);
             convertAttributeModifiersComponent(componentsTag);
+
+            removeUnknownEnchantments(TagUtil.getNamespacedCompoundTag(componentsTag, "enchantments"));
+            removeUnknownEnchantments(TagUtil.getNamespacedCompoundTag(componentsTag, "stored_enchantments"));
+        }
+    }
+
+    private void removeUnknownEnchantments(@Nullable final CompoundTag enchantments) {
+        if (enchantments != null) {
+            // The levels may also be inlined
+            final CompoundTag levels = enchantments.getCompoundTag("levels");
+            (levels != null ? levels : enchantments).keySet().removeIf(key -> Enchantments1_20_5.keyToId(key) == -1);
         }
     }
 

@@ -37,6 +37,6 @@ final class ComponentRewriter99_1 extends NBTComponentRewriter<ClientboundPacket
         }
 
         // Remove or update data from componentsTag
-        // Newly added data which is not handled otherwise needs to be removed to prevent errors on the client
+        // Newly added data is removed automatically, but changed formats need to be handled to prevent errors on the client
     }
 }
