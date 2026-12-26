@@ -28,6 +28,7 @@ import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundConfigu
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPacket26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.packet.ClientboundPackets26_4;
 import com.viaversion.viaversion.protocols.v26_4to26_4_1.data.GameRules26_4_1;
+import com.viaversion.viaversion.util.Limit;
 
 import static com.viaversion.viaversion.util.ProtocolUtil.packetTypeMap;
 
@@ -42,7 +43,7 @@ public final class Protocol26_4_1To26_4 extends BackwardsProtocol<ClientboundPac
         super.registerPackets();
 
         registerServerbound(ServerboundPackets26_3.SET_GAME_RULE, wrapper -> {
-            final int size = wrapper.passthrough(Types.VAR_INT);
+            final int size = Limit.max(wrapper.passthrough(Types.VAR_INT), 256);
             int mappedSize = 0;
             for (int i = 0; i < size; i++) {
                 final int gameRuleId = GameRules26_4_1.keyToId(wrapper.read(Types.STRING));

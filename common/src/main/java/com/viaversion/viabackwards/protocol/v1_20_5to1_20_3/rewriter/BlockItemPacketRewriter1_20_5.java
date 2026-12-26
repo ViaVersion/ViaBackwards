@@ -196,10 +196,10 @@ public final class BlockItemPacketRewriter1_20_5 extends BackwardsFullStructured
                 // Change order and write the type as an int
                 final String recipeIdentifier = wrapper.read(Types.STRING);
                 final int serializerTypeId = wrapper.read(Types.VAR_INT);
-                final String serializerType = protocol.getMappingData().getRecipeSerializerMappings().mappedIdentifier(serializerTypeId);
-                wrapper.write(Types.STRING, serializerType);
+                final Key serializerType = protocol.getMappingData().getRecipeSerializerMappings().mappedKeyFromMappedId(serializerTypeId);
+                wrapper.write(Types.STRING, serializerType.toString());
                 wrapper.write(Types.STRING, recipeIdentifier);
-                recipeRewriter.handleRecipeType(wrapper, Key.stripMinecraftNamespace(serializerType));
+                recipeRewriter.handleRecipeType(wrapper, serializerType);
             }
         });
     }

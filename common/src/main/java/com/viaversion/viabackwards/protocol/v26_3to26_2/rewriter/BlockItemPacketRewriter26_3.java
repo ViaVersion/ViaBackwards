@@ -443,7 +443,7 @@ public final class BlockItemPacketRewriter26_3 extends BackwardsStructuredItemRe
 
         restoreMapDecorationTypes(container.get(StructuredDataKey.MAP_DECORATIONS), backupTag);
 
-        final Consumable1_21_2 consumable = container.get(StructuredDataKey.CONSUMABLE1_21_2);
+        final Consumable1_21_2 consumable = container.get(StructuredDataKey.CONSUMABLE1_21_11);
         if (consumable != null) {
             restoreDirectionalParticles(backupTag, "consumable_effects", consumable.consumeEffects());
         }
