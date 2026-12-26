@@ -62,9 +62,7 @@ public final class EntityPacketRewriter1_21_6 extends EntityRewriter<Clientbound
                     motionPacket.write(Types.SHORT, velocityX);
                     motionPacket.write(Types.SHORT, velocityY);
                     motionPacket.write(Types.SHORT, velocityZ);
-                    wrapper.send(Protocol1_21_6To1_21_5.class);
-                    motionPacket.send(Protocol1_21_6To1_21_5.class);
-                    wrapper.cancel();
+                    motionPacket.sendAfter(wrapper, Protocol1_21_6To1_21_5.class);
                 }
             }
         });

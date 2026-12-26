@@ -89,9 +89,6 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
 
             final EntityType type = EntityTypes1_21_2.getTypeFromId(entityTypeId);
             if (type.isOrHasParent(EntityTypes1_21_2.ABSTRACT_BOAT)) {
-                wrapper.send(Protocol1_21_2To1_21.class);
-                wrapper.cancel();
-
                 // Add boat type to entity data
                 final List<EntityData> entityData = new ArrayList<>();
                 final int boatType = type.isOrHasParent(EntityTypes1_21_2.ABSTRACT_CHEST_BOAT) ? chestBoatTypeFromEntityType(type) : boatTypeFromEntityType(type);
@@ -100,7 +97,7 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
                 final PacketWrapper entityDataPacket = wrapper.create(ClientboundPackets1_21.SET_ENTITY_DATA);
                 entityDataPacket.write(Types.VAR_INT, entityId);
                 entityDataPacket.write(VersionedTypes.V1_21.entityDataList, entityData);
-                entityDataPacket.send(Protocol1_21_2To1_21.class);
+                entityDataPacket.sendAfter(wrapper, Protocol1_21_2To1_21.class);
             }
         });
 
@@ -211,15 +208,12 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
             wrapper.write(Types.BYTE, pitch);
             wrapper.write(Types.BOOLEAN, false); // On ground
 
-            wrapper.send(Protocol1_21_2To1_21.class);
-            wrapper.cancel();
-
             final PacketWrapper entityMotionPacket = wrapper.create(ClientboundPackets1_21.SET_ENTITY_MOTION);
             entityMotionPacket.write(Types.VAR_INT, entityId);
             entityMotionPacket.write(Types.SHORT, VelocityUtil.toLegacyVelocity(movementX));
             entityMotionPacket.write(Types.SHORT, VelocityUtil.toLegacyVelocity(movementY));
             entityMotionPacket.write(Types.SHORT, VelocityUtil.toLegacyVelocity(movementZ));
-            entityMotionPacket.send(Protocol1_21_2To1_21.class);
+            entityMotionPacket.sendAfter(wrapper, Protocol1_21_2To1_21.class);
         });
 
         protocol.registerClientbound(ClientboundPackets1_21_2.PLAYER_ROTATION, ClientboundPackets1_21.PLAYER_LOOK_AT, wrapper -> {
@@ -265,9 +259,6 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
             final int relativeArguments = wrapper.read(Types.INT);
 
             // Send alongside separate entity motion
-            wrapper.send(Protocol1_21_2To1_21.class);
-            wrapper.cancel();
-
             handleRelativeArguments(wrapper, x, y, z, yaw, pitch, relativeArguments, movementX, movementY, movementZ, entityId);
         });
 
@@ -291,9 +282,6 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
             wrapper.write(Types.VAR_INT, teleportId);
 
             // Send alongside separate entity motion
-            wrapper.send(Protocol1_21_2To1_21.class);
-            wrapper.cancel();
-
             handleRelativeArguments(wrapper, x, y, z, yaw, pitch, relativeArguments, movementX, movementY, movementZ, null);
         });
 
@@ -558,7 +546,7 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
             explosionPacket.write(VersionedTypes.V1_21.particle(), new Particle(0)); // Large explosion
             explosionPacket.write(Types.SOUND_EVENT, Holder.of(new SoundEvent("intentionally_empty", null))); // Explosion sound
 
-            explosionPacket.send(Protocol1_21_2To1_21.class);
+            explosionPacket.sendAfter(wrapper, Protocol1_21_2To1_21.class);
         } else if (!relativeDeltaX && !relativeDeltaY && !relativeDeltaZ) {
             final PacketWrapper entityMotionPacket = wrapper.create(ClientboundPackets1_21.SET_ENTITY_MOTION);
             entityMotionPacket.write(Types.VAR_INT, entityId != null ? entityId : tracker(wrapper.user()).clientEntityId());
@@ -566,7 +554,7 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
             entityMotionPacket.write(Types.SHORT, VelocityUtil.toLegacyVelocity(movementY));
             entityMotionPacket.write(Types.SHORT, VelocityUtil.toLegacyVelocity(movementZ));
 
-            entityMotionPacket.send(Protocol1_21_2To1_21.class);
+            entityMotionPacket.sendAfter(wrapper, Protocol1_21_2To1_21.class);
         } else if (!warned) {
             // Mixed combinations of relative and absolute would require tracking the previous delta movement
             // which is quite impossible without doing massive player simulation on protocol level.

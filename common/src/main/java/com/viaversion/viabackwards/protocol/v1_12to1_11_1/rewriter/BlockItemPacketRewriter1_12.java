@@ -120,11 +120,8 @@ public class BlockItemPacketRewriter1_12 extends LegacyBlockItemRewriter<Clientb
                         confirm.write(Types.SHORT, wrapper.get(Types.SHORT, 1));
                         confirm.write(Types.BOOLEAN, true); // Success - not used
 
-                        wrapper.sendToServer(Protocol1_12To1_11_1.class);
-                        wrapper.cancel();
-                        confirm.sendToServer(Protocol1_12To1_11_1.class);
+                        confirm.sendAfter(wrapper, Protocol1_12To1_11_1.class);
                         return;
-
                     }
                     Item item = wrapper.get(Types.ITEM1_8, 0);
                     handleItemToServer(wrapper.user(), item);

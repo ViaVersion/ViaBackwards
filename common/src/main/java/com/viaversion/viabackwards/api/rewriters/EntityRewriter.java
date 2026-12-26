@@ -84,13 +84,10 @@ public abstract class EntityRewriter<C extends ClientboundPacketType, T extends 
                 // we also want to overwrite the first actual data sent by the server
                 tracker(wrapper.user()).entity(entityId).sentEntityData(false);
 
-                wrapper.send(protocol.getClass());
-                wrapper.cancel();
-
                 final PacketWrapper packet = wrapper.create(setEntityData);
                 packet.write(Types.VAR_INT, entityId);
                 packet.write(mappedType, spawnData);
-                packet.send(protocol.getClass());
+                packet.sendAfter(wrapper, protocol.getClass());
             }
         };
     }

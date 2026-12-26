@@ -139,10 +139,7 @@ public class EntityPacketRewriter1_16 extends EntityRewriter<ClientboundPackets1
                     final PlayerAttributesStorage attributes = storables.playerAttributesStorage();
                     final boolean keepPlayerAttributes = wrapper.read(Types.BOOLEAN);
                     if (keepPlayerAttributes) {
-                        // Ensure packet order
-                        wrapper.send(Protocol1_16To1_15_2.class);
-                        wrapper.cancel();
-                        attributes.sendAttributes(wrapper.user(), tracker(wrapper.user()).clientEntityId());
+                        attributes.sendAttributesAfter(wrapper, tracker(wrapper.user()).clientEntityId());
                     } else {
                         attributes.clearAttributes();
                     }

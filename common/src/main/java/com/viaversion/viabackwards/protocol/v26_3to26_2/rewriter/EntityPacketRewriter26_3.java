@@ -237,9 +237,6 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
             wrapper.set(Types.VAR_INT, 2, WHITE_CARPET_BLOCK_STATE);
             wrapper.set(Types.LOW_PRECISION_VECTOR, 0, Vector3d.ZERO);
 
-            wrapper.send(Protocol26_3To26_2.class);
-            wrapper.cancel();
-
             // Send no gravity entity data
             final List<EntityData> entityDataList = new ArrayList<>();
             entityDataList.add(new EntityData(5, MAPPED_DATA_TYPES.booleanType, true)); // No gravity
@@ -247,7 +244,7 @@ public final class EntityPacketRewriter26_3 extends EntityRewriter<ClientboundPa
             final PacketWrapper entityDataPacket = wrapper.create(ClientboundPackets26_1.SET_ENTITY_DATA);
             entityDataPacket.write(Types.VAR_INT, entityId);
             entityDataPacket.write(VersionedTypes.V26_2.entityDataList, entityDataList);
-            entityDataPacket.send(Protocol26_3To26_2.class);
+            entityDataPacket.sendAfter(wrapper, Protocol26_3To26_2.class);
         });
 
         protocol.registerClientbound(ClientboundPackets26_3.SET_ENTITY_MOTION, wrapper -> {
