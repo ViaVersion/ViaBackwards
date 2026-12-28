@@ -113,7 +113,7 @@ public final class Protocol1_21To1_20_5 extends BackwardsProtocol<ClientboundPac
                 }
             }
 
-            wrapper.passthrough(Types.TRUSTED_OPTIONAL_TAG); // Unsigned content
+            translatableRewriter.processTag(wrapper.user(), wrapper.passthrough(Types.TRUSTED_OPTIONAL_TAG)); // Unsigned content
 
             final int filterMaskType = wrapper.passthrough(Types.VAR_INT);
             if (filterMaskType == 2) {
