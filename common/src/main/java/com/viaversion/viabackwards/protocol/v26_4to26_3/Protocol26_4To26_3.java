@@ -21,6 +21,7 @@ import com.google.common.base.Supplier;
 import com.google.common.base.Suppliers;
 import com.viaversion.viabackwards.api.BackwardsProtocol;
 import com.viaversion.viabackwards.api.data.BackwardsMappingData;
+import com.viaversion.viabackwards.api.rewriters.BackwardsRecipeDisplayRewriter;
 import com.viaversion.viabackwards.api.rewriters.BackwardsRegistryRewriter;
 import com.viaversion.viabackwards.api.rewriters.text.NBTComponentRewriter;
 import com.viaversion.viabackwards.protocol.v26_4to26_3.rewriter.BlockItemPacketRewriter26_4;
@@ -57,7 +58,6 @@ import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPacket2
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ClientboundPackets26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPacket26_3;
 import com.viaversion.viaversion.protocols.v26_2to26_3.packet.ServerboundPackets26_3;
-import com.viaversion.viaversion.protocols.v26_2to26_3.rewriter.RecipeDisplayRewriter26_3;
 import com.viaversion.viaversion.protocols.v26_3to26_4.Protocol26_3To26_4;
 import com.viaversion.viaversion.protocols.v26_3to26_4.crypto.ConnectionCiphers;
 import com.viaversion.viaversion.protocols.v26_3to26_4.crypto.LegacyEncryption;
@@ -129,7 +129,12 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
     };
     private final BackwardsRegistryRewriter registryDataRewriter = new BackwardsRegistryRewriter(this);
     private final BlockPacketRewriter26_4 blockRewriter = new BlockPacketRewriter26_4(this);
-    private final RecipeDisplayRewriter<ClientboundPacket26_4> recipeRewriter = new RecipeDisplayRewriter26_3<>(this);
+    private final RecipeDisplayRewriter<ClientboundPacket26_4> recipeRewriter = new BackwardsRecipeDisplayRewriter<>(this) {
+        @Override
+        protected void handleTag(final PacketWrapper wrapper) {
+            this.handleIngredient(wrapper);
+        }
+    };
 
     public Protocol26_4To26_3() {
         super(ClientboundPacket26_4.class, ClientboundPacket26_3.class, ServerboundPacket26_3.class, ServerboundPacket26_3.class);
