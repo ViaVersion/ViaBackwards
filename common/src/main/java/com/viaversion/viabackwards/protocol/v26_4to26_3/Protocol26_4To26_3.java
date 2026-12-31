@@ -19,6 +19,10 @@ package com.viaversion.viabackwards.protocol.v26_4to26_3;
 
 import com.google.common.base.Supplier;
 import com.google.common.base.Suppliers;
+import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.ListTag;
+import com.viaversion.nbt.tag.StringTag;
+import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viabackwards.api.BackwardsProtocol;
 import com.viaversion.viabackwards.api.data.BackwardsMappingData;
 import com.viaversion.viabackwards.api.rewriters.BackwardsRegistryRewriter;
@@ -76,6 +80,7 @@ import com.viaversion.viaversion.rewriter.ParticleRewriter;
 import com.viaversion.viaversion.rewriter.RecipeDisplayRewriter;
 import com.viaversion.viaversion.rewriter.TagRewriter;
 import com.viaversion.viaversion.util.ComponentUtil;
+import com.viaversion.viaversion.util.Key;
 import io.netty.buffer.ByteBuf;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
@@ -255,6 +260,7 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
 
         registryDataRewriter.remove("block_sound_set");
         registryDataRewriter.remove("dispense_behavior");
+        registryDataRewriter.addEnchantmentEffectRewriter("apply_mob_effect", this::rewriteApplyMobEffect);
 
         // Server-side, hold back the threshold, then send the login finished and read the acknowledgement in the compressed format ourselves.
         // Client-side, the platform applies it through the ConnectionOptionsProvider.
@@ -366,6 +372,26 @@ public final class Protocol26_4To26_3 extends BackwardsProtocol<ClientboundPacke
                 }
             }
         });
+    }
+
+    private void rewriteApplyMobEffect(final CompoundTag effect) {
+        final Tag toApply = effect.get("to_apply");
+        if (toApply instanceof StringTag stringTag) {
+            if (isFreezingEffect(stringTag.getValue())) {
+                stringTag.setValue("minecraft:slowness");
+            }
+        } else if (toApply instanceof ListTag<?> listTag && listTag.getElementType() == StringTag.class) {
+            for (final Tag entry : listTag) {
+                final StringTag stringTag = (StringTag) entry;
+                if (isFreezingEffect(stringTag.getValue())) {
+                    stringTag.setValue("minecraft:slowness");
+                }
+            }
+        }
+    }
+
+    private static boolean isFreezingEffect(final String value) {
+        return !value.startsWith("#") && Key.stripMinecraftNamespace(value).equals("freezing");
     }
 
     private static Particle airParticle() {
