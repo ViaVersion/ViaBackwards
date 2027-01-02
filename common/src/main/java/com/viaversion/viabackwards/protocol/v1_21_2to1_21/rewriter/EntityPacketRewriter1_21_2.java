@@ -102,6 +102,12 @@ public final class EntityPacketRewriter1_21_2 extends EntityRewriter<Clientbound
         });
 
         protocol.getRegistryDataRewriter().addEnchantmentEffectRewriter("change_item_damage", tag -> tag.putString("type", "damage_item"));
+        protocol.getRegistryDataRewriter().addEnchantmentEffectRewriter("spawn_particles", tag -> {
+            final CompoundTag particle = tag.getCompoundTag("particle");
+            if (particle != null) {
+                updateParticleFormat(particle, Key.stripMinecraftNamespace(particle.getString("type")));
+            }
+        });
         protocol.replaceClientbound(ClientboundConfigurationPackets1_21.REGISTRY_DATA, wrapper -> {
             final String registryKey = Key.stripMinecraftNamespace(wrapper.passthrough(Types.STRING));
             final RegistryEntry[] entries = wrapper.read(Types.REGISTRY_ENTRY_ARRAY);

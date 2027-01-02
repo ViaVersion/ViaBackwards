@@ -70,6 +70,8 @@ public final class Protocol1_21_11To1_21_9 extends BackwardsProtocol<Clientbound
     public static final BackwardsMappingData MAPPINGS = new BackwardsMappingData("1.21.11", "1.21.9", Protocol1_21_9To1_21_11.class);
     private static final int END_FOG_COLOR = 10518688;
     private static final int OVERWORLD_FOG_COLOR = -4138753;
+    private static final int OVERWORLD_SKY_COLOR = 7907327;
+    private static final int WATER_FOG_COLOR = -16448205;
     private final EntityPacketRewriter1_21_11 entityRewriter = new EntityPacketRewriter1_21_11(this);
     private final BlockItemPacketRewriter1_21_11 itemRewriter = new BlockItemPacketRewriter1_21_11(this);
     private final ParticleRewriter<ClientboundPacket1_21_11> particleRewriter = new ParticleRewriter<>(this);
@@ -155,9 +157,10 @@ public final class Protocol1_21_11To1_21_9 extends BackwardsProtocol<Clientbound
             moveAttribute(effects, effects, "grass_color", "grass_color", this::mapColor, null);
 
             final CompoundTag attributes = tag.removeUnchecked("attributes");
-            moveAttribute(effects, attributes, "visual/sky_color", "sky_color", this::mapColor, new IntTag(0));
-            moveAttribute(effects, attributes, "visual/water_fog_color", "water_fog_color", this::mapColor, new IntTag(-16448205));
-            moveAttribute(effects, attributes, "visual/fog_color", "fog_color", this::mapColor, new IntTag(Key.equals(key, "the_end") ? END_FOG_COLOR : OVERWORLD_FOG_COLOR)); // overworld fog color as default
+            moveAttribute(effects, attributes, "visual/sky_color", "sky_color", color -> mapColor(color, OVERWORLD_SKY_COLOR), new IntTag(0));
+            moveAttribute(effects, attributes, "visual/water_fog_color", "water_fog_color", color -> mapColor(color, WATER_FOG_COLOR), new IntTag(WATER_FOG_COLOR));
+            final int fogColor = Key.equals(key, "the_end") ? END_FOG_COLOR : OVERWORLD_FOG_COLOR; // overworld fog color as default
+            moveAttribute(effects, attributes, "visual/fog_color", "fog_color", color -> mapColor(color, fogColor), new IntTag(fogColor));
 
             if (attributes == null) {
                 return;
@@ -209,7 +212,11 @@ public final class Protocol1_21_11To1_21_9 extends BackwardsProtocol<Clientbound
                     effects.put("mood_sound", mood);
                 }
 
-                final Tag additions = ambientSounds.get("additions");
+                Tag additions = ambientSounds.get("additions");
+                if (additions instanceof ListTag<?> additionsList) {
+                    // Back to a single entry
+                    additions = additionsList.isEmpty() ? null : additionsList.get(0);
+                }
                 if (additions != null) {
                     effects.put("additions_sound", additions);
                 }
@@ -315,6 +322,11 @@ public final class Protocol1_21_11To1_21_9 extends BackwardsProtocol<Clientbound
             packetTypeMap(mappedServerboundPacketType, ServerboundPackets1_21_6.class, ServerboundConfigurationPackets1_21_9.class),
             packetTypeMap(unmappedServerboundPacketType, ServerboundPackets1_21_6.class, ServerboundConfigurationPackets1_21_9.class)
         );
+    }
+
+    private Tag mapColor(final Tag attributeTag, final int baseColor) {
+        // Modifiers are applied on top of the dimension's color, which biomes can't use in older versions
+        return attributeTag instanceof CompoundTag ? new IntTag(baseColor) : mapColor(attributeTag);
     }
 
     private Tag mapColor(final Tag attributeTag) {

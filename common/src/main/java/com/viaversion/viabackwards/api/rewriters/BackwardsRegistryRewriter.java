@@ -18,6 +18,7 @@
 package com.viaversion.viabackwards.api.rewriters;
 
 import com.viaversion.nbt.tag.CompoundTag;
+import com.viaversion.nbt.tag.ListTag;
 import com.viaversion.nbt.tag.StringTag;
 import com.viaversion.nbt.tag.Tag;
 import com.viaversion.viabackwards.api.BackwardsProtocol;
@@ -110,6 +111,12 @@ public class BackwardsRegistryRewriter extends RegistryDataRewriter {
         updateSound(effects.getCompoundTag("mood_sound"), "sound");
         updateSound(effects.getCompoundTag("additions_sound"), "sound");
         updateSound(effects.getCompoundTag("music"), "sound");
+        final ListTag<CompoundTag> weightedMusic = effects.getListTag("music", CompoundTag.class);
+        if (weightedMusic != null) {
+            for (final CompoundTag entry : weightedMusic) {
+                updateSound(entry.getCompoundTag("data"), "sound");
+            }
+        }
         updateSound(effects, "ambient_sound");
     }
 
@@ -117,13 +124,23 @@ public class BackwardsRegistryRewriter extends RegistryDataRewriter {
         final CompoundTag backgroundMusic = TagUtil.getNamespacedCompoundTag(attributes, "audio/background_music");
         if (backgroundMusic != null) {
             updateSound(backgroundMusic.getCompoundTag("default"), "sound");
+            updateSound(backgroundMusic.getCompoundTag("creative"), "sound");
+            updateSound(backgroundMusic.getCompoundTag("underwater"), "sound");
         }
 
         final CompoundTag ambientSounds = TagUtil.getNamespacedCompoundTag(attributes, "audio/ambient_sounds");
         if (ambientSounds != null) {
             updateSound(ambientSounds, "loop");
-            updateSound(ambientSounds, "mood");
-            updateSound(ambientSounds, "additions");
+            updateSound(ambientSounds.getCompoundTag("mood"), "sound");
+
+            // Either a single entry or a list
+            updateSound(ambientSounds.getCompoundTag("additions"), "sound");
+            final ListTag<CompoundTag> additions = ambientSounds.getListTag("additions", CompoundTag.class);
+            if (additions != null) {
+                for (final CompoundTag entry : additions) {
+                    updateSound(entry, "sound");
+                }
+            }
         }
     }
 
